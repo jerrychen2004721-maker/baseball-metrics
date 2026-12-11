@@ -17,3 +17,4 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AIMADE_0721 }}
           channelId: live
           projectId: aimade-0721
+          target: baseball
