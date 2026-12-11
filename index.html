@@ -47,7 +47,7 @@
     }
     .header-top { display: flex; justify-content: space-between; align-items: center; }
     header h1 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .badge { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(139, 92, 246, 0.4); }
+    .badge { background: rgba(59, 130, 246, 0.18); color: #93c5fd; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(59, 130, 246, 0.45); }
 
     .mode-tabs {
       display: grid;
@@ -126,9 +126,38 @@
     video { width: 100%; height: 100%; object-fit: contain; display: block; }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
+    /* 🎯 放球點偵測準心框（藍色可拖曳框） */
+    #releaseZoneOverlay {
+      position: absolute; top: 18%; left: 16%; width: 20%; height: 28%;
+      border: 2.5px dashed #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      border-radius: 10px;
+      touch-action: none;
+      z-index: 6;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .release-zone-tag {
+      background: #0284c7;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 0 0 6px 6px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .release-resize-handle {
+      position: absolute; right: -10px; bottom: -10px; width: 24px; height: 24px;
+      background: #38bdf8; border-radius: 50%; pointer-events: auto !important;
+      border: 2.5px solid #000; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    /* AR 好球帶框 */
     #strikeZoneOverlay {
-      position: absolute; top: 20%; left: 34%; width: 32%; height: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.18);
+      position: absolute; top: 24%; left: 48%; width: 28%; height: 46%;
+      border: 2px solid rgba(255, 255, 255, 0.9);
       display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
       touch-action: none; z-index: 5;
     }
@@ -142,7 +171,7 @@
     #clickMarker {
       position: absolute; width: 18px; height: 18px; background: var(--danger); border: 2.5px solid #fff;
       border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none;
-      box-shadow: 0 0 10px rgba(239, 68, 68, 0.95); z-index: 6;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.95); z-index: 7;
     }
 
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
@@ -160,6 +189,7 @@
     .btn-warning { background: rgba(245, 158, 11, 0.18); border-color: var(--warning); color: #fcd34d; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
     .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 0.78rem; }
+    .btn-inspect-active { border-color: #38bdf8 !important; background: rgba(56, 189, 248, 0.25) !important; color: #fff !important; }
 
     .speed-hero {
       background: linear-gradient(135deg, #0f172a 0%, #132a24 100%);
@@ -244,7 +274,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 幀格對齊測速版</span>
+    <span class="badge">放球準心框 + AI 雙重測速</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -265,7 +295,7 @@
   </div>
 
   <button type="button" class="ai-detect-btn" id="btnAiAuto" onclick="runHybridAiDetect()">
-    🤖 AI 自動判別球速（自動對齊手動格數網格）
+    🤖 AI 自動判別球速（偵測藍色放球框離開瞬間）
   </button>
 
   <div class="video-wrapper" id="videoContainer">
@@ -273,18 +303,25 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>提示：先確認下方「幀率模式」符合影片，再點 AI 自動判別</small>
+      <small>匯入後將藍色「🎯 放球區」拖到投手出手位置，即可大幅提升放球幀準度</small>
     </div>
 
     <div class="ai-scan-overlay hidden" id="aiScanOverlay">
       <div class="scan-spinner"></div>
-      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">AI 正在逐格對齊分析中...</div>
-      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">精細掃描局部影格與撞擊聲波延遲補償</div>
+      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">AI 正在掃描放球框與撞擊聲波...</div>
+      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">追蹤白球通過並離開藍色放球區的峰值幀</div>
       <div class="scan-bar-wrap">
         <div class="scan-bar-fill" id="aiScanProgress"></div>
       </div>
     </div>
 
+    <!-- 🎯 藍色放球點準心框 -->
+    <div id="releaseZoneOverlay" class="hidden">
+      <span class="release-zone-tag">🎯 放球區</span>
+      <span class="release-resize-handle" id="releaseResizeHandle"></span>
+    </div>
+
+    <!-- AR 好球帶框 -->
     <div id="strikeZoneOverlay" class="hidden">
       <div></div><div></div><div></div>
       <div></div><div></div><div></div>
@@ -304,11 +341,11 @@
 
   <div class="sub-controls-bar">
     <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">播放速度: 0.25x</button>
-    <button class="btn btn-warning btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏好球帶框</button>
+    <button class="btn btn-warning btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏定位框</button>
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 AI 已與底部「⏮ -1 格 / +1 格」統一幀格基準；若差 1 格，點「檢視放球幀」微調即可。
+    💡 <b>使用秘訣：</b>把藍色 <b>「🎯 放球區」</b>拖到投手頭側上方出手點，可避免 AI 誤抓手套或身體動作；點「🔍 檢視放球幀」後按 <code>-1/+1 格</code> 會自動同步更新球速。
   </div>
 </div>
 
@@ -459,6 +496,7 @@
   let hasAbnormalSpeed = false;
   let isAiScanning = false;
   let currentVideoFile = null;
+  let activeInspectTarget = null; // 'start' | 'end' | null
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -466,6 +504,7 @@
   const videoContainer = document.getElementById('videoContainer');
   const videoScrubber = document.getElementById('videoScrubber');
   const overlay = document.getElementById('strikeZoneOverlay');
+  const releaseOverlay = document.getElementById('releaseZoneOverlay');
   const clickMarker = document.getElementById('clickMarker');
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -493,6 +532,7 @@
 
   function scrubVideo(val) {
     if (!video.duration || isAiScanning) return;
+    activeInspectTarget = null;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     video.currentTime = (val / 1000) * video.duration;
@@ -510,15 +550,18 @@
 
     startTime = null;
     endTime = null;
+    activeInspectTarget = null;
     lastClickNormalized = null;
     clickMarker.style.display = 'none';
     updateTimeDisplays();
     recalculate();
 
+    // 載入影片後顯示藍色放球偵測框（所有模式皆適用）
+    releaseOverlay.classList.remove('hidden');
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
-      document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶框';
     }
+    document.getElementById('toggleOverlayBtn').textContent = '隱藏定位框';
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
@@ -533,6 +576,21 @@
     const step = getStepSeconds();
     const frameIndex = Math.round(rawTime / step);
     return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
+  }
+
+  // 取得藍色「🎯 放球區」相對於影片畫面的正規化座標 (0~1)
+  function getReleaseRoiNormalized() {
+    const containerRect = videoContainer.getBoundingClientRect();
+    const relRect = releaseOverlay.getBoundingClientRect();
+    if (!containerRect.width || !containerRect.height || releaseOverlay.classList.contains('hidden')) {
+      return { x: 0.12, y: 0.12, w: 0.30, h: 0.40 };
+    }
+    return {
+      x: Math.max(0, Math.min(0.95, (relRect.left - containerRect.left) / containerRect.width)),
+      y: Math.max(0, Math.min(0.95, (relRect.top - containerRect.top) / containerRect.height)),
+      w: Math.max(0.05, Math.min(1, relRect.width / containerRect.width)),
+      h: Math.max(0.05, Math.min(1, relRect.height / containerRect.height))
+    };
   }
 
   async function extractAudioImpactTime(file, minVideoFlightSec) {
@@ -550,7 +608,6 @@
       let maxEnergy = 0;
       let peakTime = null;
 
-      // 略過開頭至少「最小合理飛行時間」與末端 0.1s 雜音，避免把開頭按鍵聲誤當成進壘聲導致放球時間變 0
       const minStartSec = Math.max(0.15, minVideoFlightSec);
       const startSample = Math.floor(sampleRate * minStartSec);
       const endSample = Math.max(startSample, channelData.length - Math.floor(sampleRate * 0.1));
@@ -599,7 +656,6 @@
     });
   }
 
-  // 修復版：點擊「檢視放球幀 / 進壘幀」時阻止事件冒泡，並強制刷新時間軸顯示
   async function jumpToMarkedFrame(which, ev) {
     if (ev) {
       ev.preventDefault();
@@ -608,19 +664,40 @@
     const target = which === 'start' ? startTime : endTime;
     if (target === null || target === undefined || !video.src) return;
 
+    activeInspectTarget = which;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     await seekAndRenderFrame(target);
 
-    // 手動強制同步拉桿與秒數文字，避免某些手機瀏覽器未觸發 timeupdate
     if (video.duration) {
       videoScrubber.value = Math.round((video.currentTime / video.duration) * 1000);
       document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
     }
+
+    const btnStart = document.getElementById('btnInspectStart');
+    const btnEnd = document.getElementById('btnInspectEnd');
+    if (btnStart && btnEnd) {
+      btnStart.classList.toggle('btn-inspect-active', which === 'start');
+      btnEnd.classList.toggle('btn-inspect-active', which === 'end');
+    }
+  }
+
+  function refreshAiPillLabels() {
+    const btnStart = document.getElementById('btnInspectStart');
+    const btnEnd = document.getElementById('btnInspectEnd');
+    const summarySpan = document.getElementById('aiSummarySpan');
+    if (btnStart && startTime !== null) btnStart.textContent = `🔍 檢視放球幀 (${startTime.toFixed(2)}s)`;
+    if (btnEnd && endTime !== null) btnEnd.textContent = `🔍 檢視進壘幀 (${endTime.toFixed(2)}s)`;
+    if (summarySpan && startTime !== null && endTime !== null) {
+      const res = recalculate();
+      summarySpan.innerHTML =
+        `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
+        (res ? `｜初速 <b>${res.releaseKmh} km/h</b>` : '');
+    }
   }
 
   // =========================================================================
-  // 🤖 雙階段逐格對齊 AI 判別引擎（修正短影片負數截斷成 0 秒的 Bug）
+  // 🤖 針對「藍色放球區 ROI 離開峰值」的精準放球幀偵測引擎
   // =========================================================================
   async function runHybridAiDetect() {
     if (!video.src || !video.duration) {
@@ -629,6 +706,7 @@
     if (isAiScanning) return;
 
     isAiScanning = true;
+    activeInspectTarget = null;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
 
@@ -647,13 +725,15 @@
       const step = getStepSeconds();
       const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
 
-      // 根據影片總長度動態限制最大合理飛行時間（避免短影片減法變負數而被截斷成 0s）
       const minRealFlight = currentMode === 'net' ? 0.045 : 0.28;
       const rawMaxRealFlight = currentMode === 'net' ? 0.28 : 0.95;
       const maxVideoFlight = Math.min(rawMaxRealFlight * slowMoFactor, video.duration * 0.85);
       const minVideoFlight = Math.min(minRealFlight * slowMoFactor, maxVideoFlight * 0.6);
 
-      // 1. 解析音訊撞擊波峰（排除開頭過早的雜音）
+      // 取得藍色放球準心框座標
+      const roi = getReleaseRoiNormalized();
+
+      // 1. 解析音訊撞擊波峰
       const audioImpactT = await extractAudioImpactTime(currentVideoFile, minVideoFlight);
       progressFill.style.width = '20%';
 
@@ -664,125 +744,138 @@
         video.pause();
       } catch (e) {}
 
-      const procW = 160;
+      const procW = 192;
       const aspect = (video.videoHeight && video.videoWidth) ? (video.videoHeight / video.videoWidth) : (9 / 16);
-      const procH = Math.max(90, Math.round(procW * aspect));
+      const procH = Math.max(108, Math.round(procW * aspect));
       const canvas = document.createElement('canvas');
       canvas.width = procW;
       canvas.height = procH;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      let prevGray = null;
-      async function measureMotionAt(t) {
+      const rx0 = Math.floor(roi.x * procW);
+      const ry0 = Math.floor(roi.y * procH);
+      const rx1 = Math.min(procW, Math.ceil((roi.x + roi.w) * procW));
+      const ry1 = Math.min(procH, Math.ceil((roi.y + roi.h) * procH));
+
+      // 只測量「藍色放球框內」的高亮度白色運動像素面積（排除白色背景靜止物體）
+      let prevRoiGray = null;
+      async function measureReleaseBoxWhiteMotion(t) {
         await seekAndRenderFrame(t);
         ctx.drawImage(video, 0, 0, procW, procH);
         const imgData = ctx.getImageData(0, 0, procW, procH).data;
-        const currGray = new Uint8Array(procW * procH);
-        for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-          currGray[p] = Math.min(imgData[i], imgData[i + 1], imgData[i + 2]);
-        }
-        let peakDiff = 0;
-        if (prevGray) {
-          for (let y = 4; y < procH - 4; y += 2) {
-            for (let x = 4; x < procW - 4; x += 2) {
-              const idx = y * procW + x;
-              const diff = currGray[idx] - prevGray[idx];
-              if (diff > 18 && currGray[idx] > 85 && diff > peakDiff) {
-                peakDiff = diff;
+
+        const w = Math.max(1, rx1 - rx0);
+        const h = Math.max(1, ry1 - ry0);
+        const currRoi = new Uint8Array(w * h);
+
+        let whiteMovingPixels = 0;
+        let maxDiff = 0;
+
+        for (let y = ry0, dy = 0; y < ry1; y++, dy++) {
+          for (let x = rx0, dx = 0; x < rx1; x++, dx++) {
+            const pIdx = (y * procW + x) * 4;
+            // 白球的特徵是 R/G/B 三通道都很高（低飽和度高亮白），皮膚或暖色反光 B 通道較低
+            const r = imgData[pIdx], g = imgData[pIdx + 1], b = imgData[pIdx + 2];
+            const whiteness = Math.min(r, g, b);
+            const idx = dy * w + dx;
+            currRoi[idx] = whiteness;
+
+            if (prevRoiGray) {
+              const diff = whiteness - prevRoiGray[idx];
+              if (whiteness > 105 && diff > 16) {
+                whiteMovingPixels++;
+                if (diff > maxDiff) maxDiff = diff;
               }
             }
           }
         }
-        prevGray = currGray;
-        return peakDiff;
+        prevRoiGray = currRoi;
+        return { score: whiteMovingPixels * 10 + maxDiff, whiteMovingPixels };
       }
 
-      // 2. 第一階段：定位搜尋視窗（保留至少 1 格緩衝，避免貼死在 0.000s）
+      // 2. 決定掃描區間
       let windowStart = step;
       let windowEnd = video.duration;
 
       if (audioImpactT !== null && audioImpactT > minVideoFlight) {
         windowEnd = Math.min(video.duration, audioImpactT + step * 2);
-        windowStart = Math.max(step, audioImpactT - maxVideoFlight - step * 4);
+        windowStart = Math.max(step, audioImpactT - maxVideoFlight - step * 5);
       } else if (video.duration > 3.5) {
-        const coarseStep = step * 4;
+        const coarseStep = step * 3;
         let maxBurst = 0, burstCenterT = video.duration / 2;
         for (let t = step; t <= video.duration; t += coarseStep) {
-          const m = await measureMotionAt(t);
-          if (m > maxBurst) {
-            maxBurst = m;
+          const m = await measureReleaseBoxWhiteMotion(t);
+          if (m.score > maxBurst) {
+            maxBurst = m.score;
             burstCenterT = t;
           }
         }
-        windowStart = Math.max(step, burstCenterT - maxVideoFlight);
+        windowStart = Math.max(step, burstCenterT - step * 10);
         windowEnd = Math.min(video.duration, burstCenterT + maxVideoFlight);
       }
 
       progressFill.style.width = '40%';
 
-      // 3. 第二階段：單格無跳格精細掃描
-      prevGray = null;
-      const exactFrames = [];
+      // 3. 在目標視窗內執行「單格無跳格掃描」
+      prevRoiGray = null;
+      const frames = [];
       const startGrid = Math.max(step, snapToFrameGrid(windowStart));
       const totalSteps = Math.max(1, Math.ceil((windowEnd - startGrid) / step));
 
       for (let i = 0; i <= totalSteps; i++) {
         const t = startGrid + i * step;
         if (t > video.duration) break;
-        const energy = await measureMotionAt(t);
+        const m = await measureReleaseBoxWhiteMotion(t);
         if (i > 0) {
-          exactFrames.push({ t, energy });
+          frames.push({ t, score: m.score, pixels: m.whiteMovingPixels });
         }
         const pct = 40 + Math.round((i / totalSteps) * 55);
         progressFill.style.width = `${Math.min(96, pct)}%`;
       }
 
-      // 4. 第三階段：鎖定起終點（確保不會變成 0.000s）
+      // 4. 尋找「白球進入放球框達到峰值，並於下一格離開」的放球瞬間
       let rawStart = null;
       let rawEnd = null;
       let methodNote = '';
 
-      if (audioImpactT !== null && audioImpactT > minVideoFlight && exactFrames.length >= 3) {
+      if (audioImpactT !== null && audioImpactT > minVideoFlight && frames.length >= 3) {
         rawEnd = snapToFrameGrid(audioImpactT - step);
 
         const targetMinT = Math.max(step, rawEnd - maxVideoFlight);
         const targetMaxT = Math.max(step, rawEnd - minVideoFlight);
 
-        let foundRelease = null;
-        for (const f of exactFrames) {
-          if (f.t >= targetMinT && f.t <= targetMaxT && f.energy > 22) {
-            foundRelease = f.t;
-            break;
+        // 在合理飛行時間窗口內，找藍色放球框白色運動能量最高的峰值幀（球正處於出手脫離點）
+        let bestPeakFrame = null;
+        let bestPeakScore = 0;
+
+        for (let i = 0; i < frames.length; i++) {
+          const f = frames[i];
+          if (f.t >= targetMinT && f.t <= targetMaxT && f.score > bestPeakScore) {
+            bestPeakScore = f.score;
+            bestPeakFrame = f;
           }
         }
+
         const fallbackStart = rawEnd - ((minVideoFlight + maxVideoFlight) / 2);
-        rawStart = foundRelease !== null
-          ? Math.max(step, snapToFrameGrid(foundRelease - step))
+        rawStart = (bestPeakFrame && bestPeakScore > 25)
+          ? Math.max(step, snapToFrameGrid(bestPeakFrame.t))
           : Math.max(step, snapToFrameGrid(fallbackStart));
 
-        methodNote = '音訊波峰 + 逐格殘影偵測';
+        methodNote = '藍色放球區峰值 + 撞擊聲波鎖定';
       } else {
-        let bestWin = null;
-        let bestScore = 0;
-
-        for (let i = 0; i < exactFrames.length; i++) {
-          if (exactFrames[i].energy < 22) continue;
-          let sumE = 0;
-          for (let j = i + 1; j < exactFrames.length; j++) {
-            const dur = exactFrames[j].t - exactFrames[i].t;
-            if (dur > maxVideoFlight) break;
-            if (exactFrames[j].energy < 14 && dur >= minVideoFlight) break;
-            sumE += exactFrames[j].energy;
-            if (dur >= minVideoFlight && sumE > bestScore) {
-              bestScore = sumE;
-              bestWin = { start: exactFrames[i].t, end: exactFrames[j].t };
-            }
+        // 純視覺模式：找放球框峰值作為起點
+        let bestPeakIdx = -1;
+        let bestPeakScore = 0;
+        for (let i = 0; i < frames.length; i++) {
+          if (frames[i].score > bestPeakScore) {
+            bestPeakScore = frames[i].score;
+            bestPeakIdx = i;
           }
         }
-        if (bestWin) {
-          rawStart = Math.max(step, snapToFrameGrid(bestWin.start - step));
-          rawEnd = snapToFrameGrid(bestWin.end);
-          methodNote = '逐格殘影波段偵測';
+        if (bestPeakIdx >= 0 && bestPeakScore > 25) {
+          rawStart = Math.max(step, snapToFrameGrid(frames[bestPeakIdx].t));
+          rawEnd = snapToFrameGrid(Math.min(video.duration, rawStart + ((minVideoFlight + maxVideoFlight) / 2)));
+          methodNote = '藍色放球區峰值鎖定';
         }
       }
 
@@ -794,21 +887,23 @@
         updateTimeDisplays();
         const res = recalculate();
 
-        await jumpToMarkedFrame('end');
+        // 判讀完成後直接停在「放球幀」，方便第一時間確認出手點是否精準
+        await jumpToMarkedFrame('start');
 
         statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `✅ <b>${methodNote}完成</b>（已對齊 ${fps}fps 幀網格）：<br/>` +
-          `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
+          `✅ <b>${methodNote}完成</b>（已停在放球幀供確認）：<br/>` +
+          `<span id="aiSummarySpan">放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
           (res ? `｜初速 <b>${res.releaseKmh} km/h</b>` : '') +
+          `</span>` +
           `<div style="margin-top:6px; display:flex; gap:6px;">` +
-          `<button type="button" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('start', event)">🔍 檢視放球幀 (${startTime.toFixed(2)}s)</button>` +
-          `<button type="button" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('end', event)">🔍 檢視進壘幀 (${endTime.toFixed(2)}s)</button>` +
+          `<button type="button" id="btnInspectStart" class="btn btn-sm btn-inspect-active" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('start', event)">🔍 檢視放球幀 (${startTime.toFixed(2)}s)</button>` +
+          `<button type="button" id="btnInspectEnd" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('end', event)">🔍 檢視進壘幀 (${endTime.toFixed(2)}s)</button>` +
           `</div>`;
       } else {
         statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `⚠️ <b>無法自動鎖定完整飛行區間</b>（請確認上方「幀率模式」與拍攝設定一致，或使用下方「-1 格 / +1 格」手動標記）。`;
+          `⚠️ <b>藍色放球區內未偵測到白球通過</b>。請確認藍色「🎯 放球區」框有覆蓋到投手出手位置後再試一次。`;
       }
     } finally {
       isAiScanning = false;
@@ -827,11 +922,11 @@
 
     const isBullpen = mode === 'bullpen';
     document.getElementById('heightField').classList.toggle('hidden', !isBullpen);
-    document.getElementById('toggleOverlayBtn').classList.toggle('hidden', !isBullpen);
     document.getElementById('bullpenHint').classList.toggle('hidden', !isBullpen);
     document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
 
     overlay.classList.toggle('hidden', !(isBullpen && video.src));
+    if (video.src) releaseOverlay.classList.remove('hidden');
     if (!isBullpen) clickMarker.style.display = 'none';
 
     document.getElementById('endPointLabel').textContent = isBullpen ? '📍 設為進壘幀' : '📍 設為觸網幀';
@@ -942,6 +1037,7 @@
 
   function togglePlay() {
     if (!video.src || isAiScanning) return;
+    activeInspectTarget = null;
     if (video.paused) {
       video.playbackRate = playbackRate;
       video.play();
@@ -974,20 +1070,36 @@
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     const stepSeconds = getStepSeconds();
-    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
+    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
+    video.currentTime = nextTime;
+
+    // 若正處於「檢視放球幀」或「檢視進壘幀」狀態，微調單格時自動同步更新時間與球速
+    if (activeInspectTarget === 'start') {
+      startTime = snapToFrameGrid(nextTime);
+      updateTimeDisplays();
+      refreshAiPillLabels();
+    } else if (activeInspectTarget === 'end') {
+      endTime = snapToFrameGrid(nextTime);
+      updateTimeDisplays();
+      refreshAiPillLabels();
+    }
   }
 
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
     startTime = snapToFrameGrid(video.currentTime);
+    activeInspectTarget = 'start';
     updateTimeDisplays();
+    refreshAiPillLabels();
     recalculate();
   }
 
   function markEnd() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
     endTime = snapToFrameGrid(video.currentTime);
+    activeInspectTarget = 'end';
     updateTimeDisplays();
+    refreshAiPillLabels();
     recalculate();
   }
 
@@ -1005,47 +1117,56 @@
     });
   });
 
-  let isDragging = false, isResizing = false, dragOffsetX = 0, dragOffsetY = 0;
+  // 同時支援「好球帶框」與「藍色放球區框」的觸控拖曳與縮放
+  let activeBox = null, boxAction = null, dragOffsetX = 0, dragOffsetY = 0;
 
-  overlay.addEventListener('pointerdown', (e) => {
-    if (e.target.id === 'resizeHandle') {
-      isResizing = true;
-    } else {
-      isDragging = true;
-      const rect = overlay.getBoundingClientRect();
-      dragOffsetX = e.clientX - rect.left;
-      dragOffsetY = e.clientY - rect.top;
-    }
-    e.stopPropagation();
-  });
+  function bindOverlayDrag(boxEl, handleId, minW, minH) {
+    boxEl.addEventListener('pointerdown', (e) => {
+      activeBox = { el: boxEl, minW, minH };
+      if (e.target.id === handleId) {
+        boxAction = 'resize';
+      } else {
+        boxAction = 'drag';
+        const rect = boxEl.getBoundingClientRect();
+        dragOffsetX = e.clientX - rect.left;
+        dragOffsetY = e.clientY - rect.top;
+      }
+      e.stopPropagation();
+    });
+  }
+
+  bindOverlayDrag(overlay, 'resizeHandle', 12, 15);
+  bindOverlayDrag(releaseOverlay, 'releaseResizeHandle', 8, 10);
 
   window.addEventListener('pointermove', (e) => {
-    if (!isDragging && !isResizing) return;
+    if (!activeBox || !boxAction) return;
     const containerRect = videoContainer.getBoundingClientRect();
-    const elRect = overlay.getBoundingClientRect();
+    const elRect = activeBox.el.getBoundingClientRect();
 
-    if (isDragging) {
+    if (boxAction === 'drag') {
       let newLeft = ((e.clientX - containerRect.left - dragOffsetX) / containerRect.width) * 100;
       let newTop = ((e.clientY - containerRect.top - dragOffsetY) / containerRect.height) * 100;
       newLeft = Math.max(0, Math.min(100 - (elRect.width / containerRect.width) * 100, newLeft));
       newTop = Math.max(0, Math.min(100 - (elRect.height / containerRect.height) * 100, newTop));
-      overlay.style.left = `${newLeft}%`;
-      overlay.style.top = `${newTop}%`;
-    } else if (isResizing) {
+      activeBox.el.style.left = `${newLeft}%`;
+      activeBox.el.style.top = `${newTop}%`;
+    } else if (boxAction === 'resize') {
       let newWidth = ((e.clientX - elRect.left) / containerRect.width) * 100;
       let newHeight = ((e.clientY - elRect.top) / containerRect.height) * 100;
-      overlay.style.width = `${Math.max(12, Math.min(85, newWidth))}%`;
-      overlay.style.height = `${Math.max(15, Math.min(85, newHeight))}%`;
+      activeBox.el.style.width = `${Math.max(activeBox.minW, Math.min(85, newWidth))}%`;
+      activeBox.el.style.height = `${Math.max(activeBox.minH, Math.min(85, newHeight))}%`;
     }
   });
 
   window.addEventListener('pointerup', () => {
-    isDragging = false;
-    isResizing = false;
+    activeBox = null;
+    boxAction = null;
   });
 
   videoContainer.addEventListener('click', (e) => {
-    if (currentMode !== 'bullpen' || !video.src || isAiScanning || e.target.id === 'resizeHandle') return;
+    if (currentMode !== 'bullpen' || !video.src || isAiScanning) return;
+    if (e.target.id === 'resizeHandle' || e.target.id === 'releaseResizeHandle' || e.target.id === 'releaseZoneOverlay') return;
+
     const containerRect = videoContainer.getBoundingClientRect();
     const zoneRect = overlay.getBoundingClientRect();
     const clickX = e.clientX - containerRect.left;
@@ -1073,8 +1194,11 @@
   });
 
   function toggleOverlayVisibility() {
-    const isHidden = overlay.classList.toggle('hidden');
-    document.getElementById('toggleOverlayBtn').textContent = isHidden ? '顯示好球帶框' : '隱藏好球帶框';
+    const isRelHidden = releaseOverlay.classList.toggle('hidden');
+    if (currentMode === 'bullpen') {
+      overlay.classList.toggle('hidden', isRelHidden);
+    }
+    document.getElementById('toggleOverlayBtn').textContent = isRelHidden ? '顯示定位框' : '隱藏定位框';
   }
 
   function savePitchRecord() {
