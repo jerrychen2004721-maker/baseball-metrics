@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 手機 AI 投球測速與進壘分析</title>
+  <title>Pitching Lab | 手機 AI 點擊追蹤測速儀</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -14,7 +14,6 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #10b981;
-      --accent-hover: #059669;
       --secondary: #3b82f6;
       --ai-purple: #8b5cf6;
       --warning: #f59e0b;
@@ -38,7 +37,6 @@
       overscroll-behavior-y: contain;
     }
 
-    /* Header */
     header {
       display: flex;
       flex-direction: column;
@@ -47,31 +45,14 @@
       padding-bottom: 10px;
       border-bottom: 1px solid var(--card-border);
     }
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    header h1 {
-      font-size: 1.15rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .badge {
-      background: rgba(139, 92, 246, 0.18);
-      color: #c4b5fd;
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 99px;
-      border: 1px solid rgba(139, 92, 246, 0.4);
-    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .badge { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(139, 92, 246, 0.4); }
 
-    /* Mode Switcher */
+    /* Mode Switcher (3 Modes) */
     .mode-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr 1fr;
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 12px;
@@ -79,136 +60,48 @@
       gap: 4px;
     }
     .mode-btn {
-      padding: 10px 8px;
+      padding: 9px 4px;
       border: none;
       border-radius: 9px;
       background: transparent;
       color: var(--muted);
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.8rem;
       cursor: pointer;
       transition: 0.15s;
     }
-    .mode-btn.active {
-      background: var(--accent);
-      color: #052e16;
-    }
+    .mode-btn.active { background: var(--accent); color: #052e16; }
 
-    /* Card */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .card-title {
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .card-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
-    /* Primary Mobile Camera CTA Row */
-    .camera-cta-grid {
-      display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
+    /* Camera CTA */
+    .camera-cta-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 10px; }
     .cta-btn {
-      min-height: 46px;
-      border-radius: 11px;
-      font-size: 0.92rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      border: 1px solid transparent;
-      user-select: none;
+      min-height: 46px; border-radius: 11px; font-size: 0.92rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+      border: 1px solid transparent; user-select: none;
     }
     .cta-btn:active { transform: scale(0.98); }
-    .cta-shoot {
-      background: var(--accent);
-      color: #052e16;
-    }
-    .cta-import {
-      background: #1e293b;
-      border-color: var(--card-border);
-      color: var(--text);
-      font-weight: 700;
-    }
+    .cta-shoot { background: var(--accent); color: #052e16; }
+    .cta-import { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
 
-    /* AI Auto Detect CTA Button */
+    /* AI Track Button */
     .ai-detect-btn {
-      width: 100%;
-      min-height: 48px;
-      margin-bottom: 10px;
-      border-radius: 12px;
-      border: 1px solid rgba(167, 139, 250, 0.5);
+      width: 100%; min-height: 48px; margin-bottom: 10px; border-radius: 12px;
+      border: 1px solid rgba(167, 139, 250, 0.55);
       background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-      color: #fff;
-      font-size: 0.96rem;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      cursor: pointer;
-      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
-      user-select: none;
+      color: #fff; font-size: 0.94rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      cursor: pointer; box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35); user-select: none;
     }
-    .ai-detect-btn:active { transform: scale(0.98); }
-    .ai-detect-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .ai-detect-btn.armed {
+      background: linear-gradient(135deg, #d97706 0%, #ef4444 100%);
+      border-color: #fcd34d;
+      animation: pulseArm 1.2s infinite;
+    }
+    @keyframes pulseArm { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
 
-    /* AI Scanning Progress Overlay */
-    .ai-scan-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(11, 15, 23, 0.86);
-      backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 20;
-      text-align: center;
-    }
-    .scan-spinner {
-      width: 36px;
-      height: 36px;
-      border: 3.5px solid rgba(167, 139, 250, 0.25);
-      border-top-color: #a78bfa;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin-bottom: 10px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .scan-bar-wrap {
-      width: 80%;
-      max-width: 240px;
-      height: 8px;
-      background: #1e293b;
-      border-radius: 99px;
-      overflow: hidden;
-      margin-top: 10px;
-    }
-    .scan-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #6366f1, #10b981);
-      transition: width 0.1s linear;
-    }
-
-    /* AI Result Pill */
     .ai-status-pill {
       background: rgba(139, 92, 246, 0.14);
       border: 1px solid rgba(139, 92, 246, 0.4);
@@ -220,179 +113,77 @@
       line-height: 1.45;
     }
 
-    /* Tip Banner */
-    .fps-tip-banner {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fcd34d;
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.78rem;
-      margin-bottom: 10px;
-      line-height: 1.35;
-    }
-
-    /* Speed Guard Alert Box */
-    .speed-guard-alert {
-      background: rgba(239, 68, 68, 0.16);
-      border: 1.5px solid var(--danger);
-      border-radius: 11px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      color: #fecaca;
-      font-size: 0.82rem;
-      line-height: 1.4;
-      animation: shakeWarn 0.35s ease;
-    }
-    .speed-guard-alert strong {
-      color: #fff;
-      display: block;
-      font-size: 0.88rem;
-      margin-bottom: 4px;
-    }
-    .guard-fix-btn {
-      margin-top: 8px;
-      width: 100%;
-      min-height: 38px;
-      background: var(--danger);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-weight: 800;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-    .guard-fix-btn:active { transform: scale(0.98); }
-
-    @keyframes shakeWarn {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-4px); }
-      75% { transform: translateX(4px); }
-    }
-
-    /* Video & Overlay Container */
+    /* Video Wrapper */
     .video-wrapper {
-      position: relative;
-      width: 100%;
-      background: #000;
-      border-radius: 10px;
-      overflow: hidden;
-      aspect-ratio: 16/9;
-      max-height: 56vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto;
+      position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
+      aspect-ratio: 16/9; max-height: 56vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
     }
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
+    .video-wrapper.tap-target-mode {
+      box-shadow: 0 0 0 3px var(--warning);
+      cursor: crosshair;
     }
-    #trajectoryOverlayCanvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-    }
-    .upload-placeholder {
-      position: absolute;
-      text-align: center;
-      color: var(--muted);
-      padding: 18px;
-      font-size: 0.88rem;
-      pointer-events: none;
+    video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    #trajectoryOverlayCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+    .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
+
+    /* Tap Banner Inside Video */
+    .tap-guide-banner {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      background: rgba(245, 158, 11, 0.95); color: #000;
+      font-weight: 800; font-size: 0.82rem; padding: 8px 10px;
+      border-radius: 8px; text-align: center; z-index: 15;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
     }
 
-    /* AR Strike Zone Overlay (Touch Optimized) */
+    /* AR Strike Zone Overlay */
     #strikeZoneOverlay {
-      position: absolute;
-      top: 20%; left: 34%; width: 32%; height: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.18);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      touch-action: none;
-      z-index: 5;
+      position: absolute; top: 20%; left: 34%; width: 32%; height: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.18);
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      touch-action: none; z-index: 5;
     }
-    #strikeZoneOverlay div {
-      border: 1px dashed rgba(255, 255, 255, 0.45);
-      pointer-events: none;
-    }
+    #strikeZoneOverlay div { border: 1px dashed rgba(255, 255, 255, 0.45); pointer-events: none; }
     .resize-handle {
-      position: absolute;
-      right: -12px;
-      bottom: -12px;
-      width: 28px;
-      height: 28px;
-      background: var(--warning);
-      border-radius: 50%;
-      pointer-events: auto !important;
-      border: 3px solid #000;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      position: absolute; right: -12px; bottom: -12px; width: 28px; height: 28px;
+      background: var(--warning); border-radius: 50%; pointer-events: auto !important;
+      border: 3px solid #000; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
     }
+
+    /* Calibration Ruler Overlay (For Partial/Short Clip Mode) */
+    #rulerOverlay {
+      position: absolute; top: 72%; left: 20%; width: 45%; height: 32px;
+      touch-action: none; z-index: 7; display: flex; align-items: center;
+    }
+    .ruler-line {
+      width: 100%; height: 3px; background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.9); position: relative;
+    }
+    .ruler-label-tag {
+      position: absolute; top: -22px; left: 50%; transform: translateX(-50%);
+      background: #0284c7; color: #fff; font-size: 0.72rem; font-weight: 800;
+      padding: 1px 7px; border-radius: 99px; white-space: nowrap;
+    }
+    .ruler-end-dot {
+      position: absolute; right: -12px; top: -12px; width: 26px; height: 26px;
+      background: #38bdf8; border: 3px solid #000; border-radius: 50%; pointer-events: auto !important;
+    }
+
     #clickMarker {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      background: var(--danger);
-      border: 2.5px solid #fff;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      display: none;
-      box-shadow: 0 0 10px rgba(239, 68, 68, 0.95);
-      z-index: 6;
+      position: absolute; width: 18px; height: 18px; background: var(--danger); border: 2.5px solid #fff;
+      border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.95); z-index: 6;
     }
 
-    /* Video Scrubber & Secondary Controls */
-    .scrubber-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .scrubber-row input[type="range"] {
-      flex: 1;
-      height: 28px;
-      accent-color: var(--accent);
-      background: transparent;
-    }
-    .time-badge {
-      font-family: monospace;
-      font-size: 0.8rem;
-      color: var(--muted);
-      min-width: 56px;
-      text-align: right;
-    }
+    /* Scrubber & Controls */
+    .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .scrubber-row input[type="range"] { flex: 1; height: 28px; accent-color: var(--accent); background: transparent; }
+    .time-badge { font-family: monospace; font-size: 0.8rem; color: var(--muted); min-width: 56px; text-align: right; }
+    .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
-    .sub-controls-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    /* Buttons */
     .btn {
-      min-height: 40px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--card-border);
-      background: #1e293b;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      user-select: none;
+      min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: #1e293b; color: var(--text); font-weight: 700; font-size: 0.85rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; user-select: none;
     }
     .btn:active { transform: scale(0.97); }
     .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 800; }
@@ -400,85 +191,52 @@
     .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
     .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 0.78rem; }
 
-    /* Speed Hero Readout */
+    /* Speed Hero */
     .speed-hero {
       background: linear-gradient(135deg, #0f172a 0%, #132a24 100%);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-radius: 12px;
-      padding: 12px;
-      text-align: center;
-      margin-bottom: 12px;
-      transition: 0.2s;
+      border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 12px;
+      padding: 12px; text-align: center; margin-bottom: 12px;
     }
-    .speed-hero.warn-state {
-      background: linear-gradient(135deg, #1f1116 0%, #2d1216 100%);
-      border-color: var(--danger);
-    }
+    .speed-hero.warn-state { background: linear-gradient(135deg, #1f1116 0%, #2d1216 100%); border-color: var(--danger); }
     .speed-label { font-size: 0.78rem; color: var(--accent); font-weight: 700; }
-    .speed-hero.warn-state .speed-label { color: #fca5a5; }
     .speed-main { font-size: 2.6rem; font-weight: 900; line-height: 1.1; margin: 4px 0; color: #fff; font-variant-numeric: tabular-nums; }
     .speed-main span { font-size: 1rem; color: var(--muted); font-weight: 600; }
-    .speed-sub-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255,255,255,0.1);
-    }
+    .speed-sub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
     .sub-stat-label { font-size: 0.72rem; color: var(--muted); }
     .sub-stat-val { font-size: 0.98rem; font-weight: 700; color: #e2e8f0; }
 
-    /* Pitch Type Chips (Touch Friendly) */
-    .pitch-types {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
+    /* Speed Guard Alert */
+    .speed-guard-alert {
+      background: rgba(239, 68, 68, 0.16); border: 1.5px solid var(--danger); border-radius: 11px;
+      padding: 10px 12px; margin-bottom: 12px; color: #fecaca; font-size: 0.82rem; line-height: 1.4;
     }
-    .pitch-chip {
-      min-height: 38px;
-      padding: 6px 4px;
-      border-radius: 9px;
-      border: 1px solid var(--card-border);
-      background: #0f1522;
-      color: var(--muted);
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-    }
-    .pitch-chip.active {
-      border-color: #fff;
-      color: #fff;
-      background: #26334d;
+    .speed-guard-alert strong { color: #fff; display: block; font-size: 0.88rem; margin-bottom: 4px; }
+    .guard-fix-btn {
+      margin-top: 8px; width: 100%; min-height: 38px; background: var(--danger);
+      color: #fff; border: none; border-radius: 8px; font-weight: 800; font-size: 0.84rem; cursor: pointer;
     }
 
-    /* Form Controls (16px prevents iOS Safari auto-zoom) */
+    /* Pitch Types */
+    .pitch-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .pitch-chip {
+      min-height: 38px; padding: 6px 4px; border-radius: 9px; border: 1px solid var(--card-border);
+      background: #0f1522; color: var(--muted); font-size: 0.8rem; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .pitch-chip.active { border-color: #fff; color: #fff; background: #26334d; }
+
+    /* Form Controls */
     .param-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
     .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
     .field input, .field select {
-      width: 100%;
-      min-height: 42px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--card-border);
-      background: #0f1522;
-      color: var(--text);
-      font-size: 16px;
-      font-weight: 600;
+      width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 9px;
+      border: 1px solid var(--card-border); background: #0f1522; color: var(--text); font-size: 16px; font-weight: 600;
     }
     .info-pill {
-      background: rgba(59, 130, 246, 0.12);
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #93c5fd;
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.78rem;
-      margin-top: 8px;
+      background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
+      color: #93c5fd; padding: 8px 10px; border-radius: 9px; font-size: 0.78rem; margin-top: 8px;
     }
 
-    /* Strike Zone Chart */
+    /* Chart & Stats */
     .chart-wrap { display: flex; align-items: center; gap: 12px; }
     #zoneCanvas { background: #0f1522; border: 1px solid var(--card-border); border-radius: 9px; flex-shrink: 0; }
     .stats-summary { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -494,60 +252,24 @@
     .tag-strike { color: var(--accent); font-weight: 700; }
     .tag-ball { color: var(--warning); font-weight: 700; }
 
-    /* Fixed Bottom Thumb Dock (Mobile Core Controls) */
+    /* Bottom Dock */
     .bottom-dock {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(15, 21, 34, 0.96);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid var(--card-border);
-      padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
-      z-index: 50;
-      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5);
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(15, 21, 34, 0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--card-border); padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
+      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5);
     }
-    .dock-inner {
-      max-width: 680px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .dock-step-row {
-      display: grid;
-      grid-template-columns: 1fr 1.1fr 1fr;
-      gap: 6px;
-    }
-    .dock-mark-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
+    .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .dock-step-row { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 6px; }
+    .dock-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .dock-btn {
-      min-height: 44px;
-      border-radius: 10px;
-      border: 1px solid var(--card-border);
-      background: #1e293b;
-      color: var(--text);
-      font-weight: 800;
-      font-size: 0.86rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      line-height: 1.15;
-      cursor: pointer;
-      user-select: none;
+      min-height: 44px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: #1e293b; color: var(--text); font-weight: 800; font-size: 0.86rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1.15; cursor: pointer; user-select: none;
     }
     .dock-btn:active { transform: scale(0.96); background: #2d3b52; }
-    .dock-btn small {
-      font-family: monospace;
-      font-size: 0.72rem;
-      color: var(--accent);
-      font-weight: 700;
-    }
+    .dock-btn small { font-family: monospace; font-size: 0.72rem; color: var(--accent); font-weight: 700; }
     .dock-mark-start { border-color: rgba(59, 130, 246, 0.5); background: rgba(59, 130, 246, 0.14); }
     .dock-mark-end { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.14); }
 
@@ -559,15 +281,16 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 視覺測速與進壘分析</span>
+    <span class="badge">AI 點球鎖定追蹤版</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
     <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">短距對網 (3.0m)</button>
+    <button class="mode-btn" id="btnModeRuler" onclick="setMode('ruler')">局部比例尺測速</button>
   </div>
 </header>
 
-<!-- 1. 拍攝與 AI / 逐格定格區 -->
+<!-- 1. 拍攝與定格區 -->
 <div class="card">
   <div class="camera-cta-grid">
     <label class="cta-btn cta-shoot">
@@ -580,46 +303,44 @@
     </label>
   </div>
 
-  <!-- AI 自動判別球速主按鍵 -->
-  <button type="button" class="ai-detect-btn" id="btnAiDetect" onclick="runAiAutoDetect()">
-    🤖 AI 自動判別球速（自動追蹤球路軌跡）
+  <!-- 升級：點擊鎖定追蹤按鈕 -->
+  <button type="button" class="ai-detect-btn" id="btnAiTrack" onclick="armTapToTrack()">
+    🎯 AI 點球鎖定追蹤（先定格出手 → 點一下球自動追）
   </button>
-
-  <div class="fps-tip-banner">
-    ⚡ <b>拍攝建議：</b>切換手機相機 <b>「慢動作 240fps」</b> 錄影，AI 追蹤球體軌跡與測速最精準（誤差 ±1 km/h 內）。
-  </div>
 
   <div class="video-wrapper" id="videoContainer">
     <video id="videoPlayer" playsinline webkit-playsinline muted preload="auto"></video>
-    <!-- AI 軌跡疊加畫布 -->
     <canvas id="trajectoryOverlayCanvas"></canvas>
 
+    <!-- 點球引導提示條 -->
+    <div class="tap-guide-banner hidden" id="tapGuideBanner">
+      👆 請直接在畫面上「點擊剛出手的白色棒球」，AI 將自動向後追蹤軌跡！
+    </div>
+
     <div class="upload-placeholder" id="placeholderText">
-      點擊上方 <b>「🎥 拍攝投球影片」</b><br />
-      <small>匯入後點「🤖 AI 自動判別球速」或手動逐格微調</small>
+      點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
+      <small>建議使用慢動作 240fps 錄影，定格出手後點一下球即可追蹤</small>
     </div>
 
-    <!-- AI 掃描分析進度遮罩 -->
-    <div class="ai-scan-overlay hidden" id="aiScanOverlay">
-      <div class="scan-spinner"></div>
-      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">AI 正在解碼並追蹤球路...</div>
-      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">同步手機 GPU 影格與背景差分演算</div>
-      <div class="scan-bar-wrap">
-        <div class="scan-bar-fill" id="aiScanProgress"></div>
-      </div>
-    </div>
-
-    <!-- AR 好球帶框 -->
+    <!-- AR 好球帶框 (牛棚模式) -->
     <div id="strikeZoneOverlay" class="hidden">
       <div></div><div></div><div></div>
       <div></div><div></div><div></div>
       <div></div><div></div><div></div>
       <span class="resize-handle" id="resizeHandle"></span>
     </div>
+
+    <!-- 藍色比例尺基準線 (局部出手測速模式：可測量沒拍到網子的短片) -->
+    <div id="rulerOverlay" class="hidden" title="拖曳對齊已知距離（例如地面兩個標記物）">
+      <div class="ruler-line">
+        <span class="ruler-label-tag" id="rulerTagText">基準尺: 1.50 m</span>
+      </div>
+      <span class="ruler-end-dot" id="rulerResizeHandle"></span>
+    </div>
+
     <div id="clickMarker"></div>
   </div>
 
-  <!-- AI 判別結果狀態列 -->
   <div class="ai-status-pill hidden" id="aiStatusPill"></div>
 
   <!-- 手指快速時間軸拖曳桿 -->
@@ -633,12 +354,12 @@
     <button class="btn btn-warning btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏好球帶框</button>
   </div>
 
-  <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 綠線為 AI 偵測到的球路軌跡；可用下方「-1 格 / +1 格」微調確認，並點擊進壘球體位置標記落點。
+  <div id="modeHintText" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
+    💡 <b>最準用法：</b>用下方「-1 格 / +1 格」停在球剛離開手指的那一格 → 按「🎯 AI 點球鎖定追蹤」→ 點一下畫面上的球。
   </div>
 </div>
 
-<!-- 2. 即時測速結果與防呆提醒 -->
+<!-- 2. 即時測速結果 -->
 <div class="card">
   <div class="speed-hero" id="speedHeroBox">
     <div class="speed-label" id="heroSpeedLabel">估算出手初速（對齊測速槍標準）</div>
@@ -647,7 +368,7 @@
 
     <div class="speed-sub-grid">
       <div>
-        <div class="sub-stat-label">整段平均速度</div>
+        <div class="sub-stat-label" id="subLeftLabel">整段平均速度</div>
         <div class="sub-stat-val" id="avgSpeedDisplay">--.- km/h</div>
       </div>
       <div>
@@ -688,6 +409,10 @@
     <div class="field" id="heightField">
       <label for="pitcherHeight">選手身高 (cm)</label>
       <input type="number" id="pitcherHeight" value="178" min="120" max="220" inputmode="numeric" oninput="recalculate()" />
+    </div>
+    <div class="field hidden" id="rulerDistField">
+      <label for="rulerMeters">藍色基準尺長度 (公尺)</label>
+      <input type="number" id="rulerMeters" value="1.50" step="0.1" min="0.2" max="20" inputmode="decimal" oninput="updateRulerLabel(); recalculate();" />
     </div>
     <div class="field">
       <label for="fpsSelect">幀率 / 時間軸模式</label>
@@ -749,7 +474,7 @@
           <th>初速</th>
           <th>均速</th>
           <th>飛行時間</th>
-          <th>進壘位置</th>
+          <th>進壘/備註</th>
           <th>刪除</th>
         </tr>
       </thead>
@@ -780,7 +505,7 @@
 </div>
 
 <script>
-  let currentMode = 'bullpen';
+  let currentMode = 'bullpen'; // 'bullpen' | 'net' | 'ruler'
   let startTime = null;
   let endTime = null;
   let playbackRate = 0.25;
@@ -789,13 +514,19 @@
   let lastClickNormalized = null;
   let recommendedFpsTarget = '60|real';
   let hasAbnormalSpeed = false;
-  let isAiScanning = false;
+
+  // Tap-to-Track 狀態
+  let isArmedForTap = false;
+  let isTrackingNow = false;
+  let rulerComputedMeters = null; // 局部比例尺模式算出的實際飛行公尺數
+
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
   const video = document.getElementById('videoPlayer');
   const videoContainer = document.getElementById('videoContainer');
   const videoScrubber = document.getElementById('videoScrubber');
   const overlay = document.getElementById('strikeZoneOverlay');
+  const rulerOverlay = document.getElementById('rulerOverlay');
   const clickMarker = document.getElementById('clickMarker');
   const trajCanvas = document.getElementById('trajectoryOverlayCanvas');
 
@@ -816,17 +547,16 @@
   video.addEventListener('timeupdate', updateScrubberUI);
 
   function updateScrubberUI() {
-    if (!video.duration || isAiScanning) return;
+    if (!video.duration || isTrackingNow) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
     document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
   }
 
   function scrubVideo(val) {
-    if (!video.duration || isAiScanning) return;
+    if (!video.duration || isTrackingNow) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    clearTrajectoryOverlay();
     video.currentTime = (val / 1000) * video.duration;
   }
 
@@ -835,7 +565,6 @@
     ctx.clearRect(0, 0, trajCanvas.width, trajCanvas.height);
   }
 
-  // 共用載入影片函式
   function loadVideoFile(file) {
     if (!file) return;
     const url = URL.createObjectURL(file);
@@ -846,9 +575,11 @@
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     document.getElementById('aiStatusPill').classList.add('hidden');
     clearTrajectoryOverlay();
+    disarmTapToTrack();
 
     startTime = null;
     endTime = null;
+    rulerComputedMeters = null;
     lastClickNormalized = null;
     clickMarker.style.display = 'none';
     updateTimeDisplays();
@@ -857,32 +588,52 @@
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
       document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶框';
+    } else if (currentMode === 'ruler') {
+      rulerOverlay.classList.remove('hidden');
     }
   }
 
-  document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
-    loadVideoFile(e.target.files[0]);
-  });
-  document.getElementById('videoInput').addEventListener('change', (e) => {
-    loadVideoFile(e.target.files[0]);
-  });
+  document.getElementById('cameraCaptureInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
+  document.getElementById('videoInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
 
   // =========================================================================
-  // 🤖 AI 視覺自動追蹤判別球速引擎 V2（手機 GPU 防黑幀 + 動態背景差分 + 軌跡繪製）
+  // 🎯 AI 點球鎖定追蹤引擎（解決全畫面盲掃抓不到球的問題）
   // =========================================================================
+  function armTapToTrack() {
+    if (!video.src || !video.duration) {
+      return alert('請先拍攝或匯入投球影片，並將畫面定格在球剛離開手指的瞬間！');
+    }
+    if (isTrackingNow) return;
+
+    if (isArmedForTap) {
+      disarmTapToTrack();
+      return;
+    }
+
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    isArmedForTap = true;
+    videoContainer.classList.add('tap-target-mode');
+    document.getElementById('tapGuideBanner').classList.remove('hidden');
+    const btn = document.getElementById('btnAiTrack');
+    btn.classList.add('armed');
+    btn.textContent = '❌ 取消鎖定（請點擊畫面上的棒球）';
+  }
+
+  function disarmTapToTrack() {
+    isArmedForTap = false;
+    videoContainer.classList.remove('tap-target-mode');
+    document.getElementById('tapGuideBanner').classList.add('hidden');
+    const btn = document.getElementById('btnAiTrack');
+    btn.classList.remove('armed');
+    btn.textContent = '🎯 AI 點球鎖定追蹤（先定格出手 → 點一下球自動追）';
+  }
+
   function seekAndRenderFrame(targetTime) {
     return new Promise((resolve) => {
       const clamped = Math.max(0, Math.min(video.duration || 0, targetTime));
-      const finishRender = () => {
-        // 等待兩個動畫幀讓手機瀏覽器把硬體解碼紋理上傳至 Canvas
-        requestAnimationFrame(() => {
-          requestAnimationFrame(resolve);
-        });
-      };
-
-      if (Math.abs(video.currentTime - clamped) < 0.001 && video.readyState >= 2) {
-        return finishRender();
-      }
+      const finishRender = () => requestAnimationFrame(() => requestAnimationFrame(resolve));
+      if (Math.abs(video.currentTime - clamped) < 0.001 && video.readyState >= 2) return finishRender();
 
       let resolved = false;
       const onSeeked = () => {
@@ -891,11 +642,8 @@
         video.removeEventListener('seeked', onSeeked);
         finishRender();
       };
-
       video.addEventListener('seeked', onSeeked);
       video.currentTime = clamped;
-
-      // 超時保護（避免某些手機編碼在最後一幀卡住 seeked）
       setTimeout(() => {
         if (!resolved) {
           resolved = true;
@@ -906,282 +654,185 @@
     });
   }
 
-  // 檢查畫布是否為手機 GPU 尚未解碼完成的黑幀
-  function isBlackFrame(grayArr) {
-    let sampleSum = 0;
-    const step = Math.max(1, Math.floor(grayArr.length / 200));
-    let count = 0;
-    for (let i = 0; i < grayArr.length; i += step) {
-      sampleSum += grayArr[i];
-      count++;
-    }
-    return (sampleSum / count) < 4;
-  }
-
-  async function runAiAutoDetect() {
-    if (!video.src || !video.duration) {
-      return alert('請先點擊「🎥 拍攝投球影片」或「📂 匯入相簿影片」載入影片！');
-    }
-    if (isAiScanning) return;
-
-    isAiScanning = true;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+  async function executeTapToTrack(tapNormX, tapNormY) {
+    disarmTapToTrack();
+    isTrackingNow = true;
     clearTrajectoryOverlay();
 
-    const btnAi = document.getElementById('btnAiDetect');
-    const scanOverlay = document.getElementById('aiScanOverlay');
-    const progressFill = document.getElementById('aiScanProgress');
     const statusPill = document.getElementById('aiStatusPill');
-
-    btnAi.disabled = true;
-    scanOverlay.classList.remove('hidden');
-    statusPill.classList.add('hidden');
-    progressFill.style.width = '5%';
+    statusPill.classList.remove('hidden');
+    statusPill.innerHTML = `⏳ <b>AI 正在從點擊位置向後追蹤球體飛行軌跡...</b>`;
 
     try {
-      // 喚醒手機硬體解碼管線（短暫 play -> pause 可大幅減少 iOS Safari 黑幀）
+      // 喚醒手機硬體解碼管線
       try {
         await video.play();
-        await new Promise(r => setTimeout(r, 60));
+        await new Promise(r => setTimeout(r, 40));
         video.pause();
       } catch (e) {}
 
-      const procW = 160;
+      const procW = 240;
       const aspect = (video.videoHeight && video.videoWidth) ? (video.videoHeight / video.videoWidth) : (9 / 16);
-      const procH = Math.max(90, Math.round(procW * aspect));
+      const procH = Math.max(135, Math.round(procW * aspect));
       const canvas = document.createElement('canvas');
       canvas.width = procW;
       canvas.height = procH;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      const { fps, timelineMode } = getFpsConfig();
-      const rawStep = timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
-      const maxSamples = 140; // 控制採樣上限讓手機 2~3 秒內掃描完成
-      const step = Math.max(rawStep, video.duration / maxSamples);
+      const releaseT = video.currentTime;
+      await seekAndRenderFrame(releaseT);
+      ctx.drawImage(video, 0, 0, procW, procH);
+      const initData = ctx.getImageData(0, 0, procW, procH).data;
 
-      const capturedFrames = [];
-      const bgAccum = new Float32Array(procW * procH);
-      let validFrameCount = 0;
+      // 在點擊座標周圍 12x12 範圍內精準吸附最亮的白色球心
+      let cx = Math.round(tapNormX * procW);
+      let cy = Math.round(tapNormY * procH);
+      let bestBright = -1;
+      let snapX = cx, snapY = cy;
 
-      // 第一階段：擷取各時間點影格並建立動態背景模型
-      for (let t = 0; t <= video.duration; t += step) {
-        await seekAndRenderFrame(t);
-        ctx.drawImage(video, 0, 0, procW, procH);
-        let imgData = ctx.getImageData(0, 0, procW, procH).data;
-        let gray = new Uint8Array(procW * procH);
-
-        for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-          const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
-          // 強調白色棒球（三通道皆亮且低飽和度）
-          const minC = Math.min(r, g, b);
-          const maxC = Math.max(r, g, b);
-          const whiteness = minC * 0.6 + (255 - (maxC - minC)) * 0.4;
-          gray[p] = Math.round(whiteness);
-        }
-
-        // 若抓到黑幀，再等一次短暫播放喚醒重抓
-        if (isBlackFrame(gray) && t < video.duration - 0.1) {
-          try {
-            await video.play();
-            await new Promise(r => setTimeout(r, 40));
-            video.pause();
-            ctx.drawImage(video, 0, 0, procW, procH);
-            imgData = ctx.getImageData(0, 0, procW, procH).data;
-            for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-              const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
-              const minC = Math.min(r, g, b);
-              const maxC = Math.max(r, g, b);
-              gray[p] = Math.round(minC * 0.6 + (255 - (maxC - minC)) * 0.4);
-            }
-          } catch (e) {}
-        }
-
-        if (!isBlackFrame(gray)) {
-          capturedFrames.push({ t, gray });
-          for (let p = 0; p < gray.length; p++) {
-            bgAccum[p] += gray[p];
+      for (let dy = -6; dy <= 6; dy++) {
+        for (let dx = -6; dx <= 6; dx++) {
+          const px = cx + dx, py = cy + dy;
+          if (px < 2 || px >= procW - 2 || py < 2 || py >= procH - 2) continue;
+          const idx = (py * procW + px) * 4;
+          const bScore = Math.min(initData[idx], initData[idx + 1], initData[idx + 2]);
+          if (bScore > bestBright) {
+            bestBright = bScore;
+            snapX = px;
+            snapY = py;
           }
-          validFrameCount++;
         }
-
-        const pct = Math.min(80, Math.round((t / video.duration) * 80));
-        progressFill.style.width = `${pct}%`;
       }
 
-      if (validFrameCount < 6) {
-        statusPill.classList.remove('hidden');
-        statusPill.innerHTML =
-          `⚠️ <b>手機瀏覽器無法讀取此影片編碼影格</b>（可能為 HDR / HEVC 保護格式），請改用下方「-1 格 / +1 格」手動定格測量。`;
-        return;
-      }
+      const trackPoints = [{ t: releaseT, x: snapX / procW, y: snapY / procH }];
+      let currX = snapX;
+      let currY = snapY;
+      let vx = 0, vy = 0;
 
-      // 計算平均靜態背景
-      const bgModel = new Uint8Array(procW * procH);
-      for (let p = 0; p < bgModel.length; p++) {
-        bgModel[p] = Math.round(bgAccum[p] / validFrameCount);
-      }
+      const { fps, timelineMode } = getFpsConfig();
+      const step = timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
+      const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
+      const maxSearchDur = (currentMode === 'bullpen' ? 0.95 : 0.45) * slowMoFactor;
+      const maxSteps = Math.min(45, Math.ceil(maxSearchDur / step));
 
-      // 第二階段：逐幀尋找「相對背景突出的小型白色運動物體（棒球）」
-      const detections = [];
-      for (let f = 1; f < capturedFrames.length; f++) {
-        const curr = capturedFrames[f].gray;
-        const prev = capturedFrames[f - 1].gray;
+      let prevFrameData = initData;
 
-        // 找出每個 4x4 區塊中「同時比背景亮 & 比前一幀亮」的峰值區塊（避免大片身體晃動拉偏質心）
-        let bestBlockScore = 0;
-        let bestBx = -1, bestBy = -1;
+      for (let s = 1; s <= maxSteps; s++) {
+        const nextT = releaseT + s * step;
+        if (nextT >= video.duration) break;
 
-        for (let y = 4; y < procH - 4; y += 2) {
-          for (let x = 4; x < procW - 4; x += 2) {
-            const idx = y * procW + x;
-            const bgDiff = curr[idx] - bgModel[idx];
-            const frameDiff = curr[idx] - prev[idx];
+        await seekAndRenderFrame(nextT);
+        ctx.drawImage(video, 0, 0, procW, procH);
+        const currData = ctx.getImageData(0, 0, procW, procH).data;
 
-            // 放寬門檻（適應陰天/室內），只要明顯比背景與前一幀亮即納入候選
-            if (bgDiff > 16 && frameDiff > 14 && curr[idx] > 75) {
-              const score = bgDiff * 0.6 + frameDiff * 0.4;
-              if (score > bestBlockScore) {
-                bestBlockScore = score;
-                bestBx = x;
-                bestBy = y;
+        // 預測下一格位置（Kalman 簡化外推）+ 局部搜尋半徑
+        const predX = Math.round(currX + vx);
+        const predY = Math.round(currY + vy);
+        const searchR = s === 1 ? 26 : 22;
+
+        let bestMatchScore = 0;
+        let nextBestX = -1, nextBestY = -1;
+
+        for (let dy = -searchR; dy <= searchR; dy++) {
+          for (let dx = -searchR; dx <= searchR; dx++) {
+            const px = predX + dx;
+            const py = predY + dy;
+            if (px < 3 || px >= procW - 3 || py < 3 || py >= procH - 3) continue;
+
+            const distMoved = Math.hypot(px - currX, py - currY);
+            if (distMoved < 1.5) continue; // 必須有實際位移，避免停留在原地背景
+
+            const idx = (py * procW + px) * 4;
+            const r = currData[idx], g = currData[idx + 1], b = currData[idx + 2];
+            const minC = Math.min(r, g, b); // 白色球體三通道皆高
+
+            // 與前一幀同位置的亮度變化（確認是新飛過來的球，而非原本就有的白線）
+            const prevMinC = Math.min(prevFrameData[idx], prevFrameData[idx + 1], prevFrameData[idx + 2]);
+            const motionGain = Math.max(0, minC - prevMinC);
+
+            if (minC > 95 && motionGain > 14) {
+              // 方向一致性加分（第 2 格之後球會沿著慣性方向飛）
+              let dirBonus = 1.0;
+              if (s >= 2 && (vx !== 0 || vy !== 0)) {
+                const dot = (px - currX) * vx + (py - currY) * vy;
+                if (dot < 0) continue; // 方向反轉代表已觸網反彈或進手套，立即停止追蹤！
+                dirBonus = 1.25;
+              }
+
+              const score = (minC * 0.45 + motionGain * 0.55) * dirBonus;
+              if (score > bestMatchScore) {
+                bestMatchScore = score;
+                nextBestX = px;
+                nextBestY = py;
               }
             }
           }
         }
 
-        if (bestBx !== -1) {
-          // 在最佳區塊周圍 7x7 視窗內計算精確質心
-          let sx = 0, sy = 0, sw = 0;
-          for (let dy = -3; dy <= 3; dy++) {
-            for (let dx = -3; dx <= 3; dx++) {
-              const idx = (bestBy + dy) * procW + (bestBx + dx);
-              const w = Math.max(0, (curr[idx] - bgModel[idx]) + (curr[idx] - prev[idx]));
-              sx += (bestBx + dx) * w;
-              sy += (bestBy + dy) * w;
-              sw += w;
-            }
-          }
-          detections.push({
-            t: capturedFrames[f].t,
-            x: (sx / sw) / procW,
-            y: (sy / sw) / procH,
-            score: bestBlockScore
-          });
-        } else {
-          detections.push({ t: capturedFrames[f].t, x: null, y: null, score: 0 });
-        }
+        if (nextBestX === -1) break; // 球已進手套、觸網或飛出畫面，追蹤自然結束
+
+        vx = nextBestX - currX;
+        vy = nextBestY - currY;
+        currX = nextBestX;
+        currY = nextBestY;
+        prevFrameData = currData;
+
+        trackPoints.push({
+          t: nextT,
+          x: currX / procW,
+          y: currY / procH
+        });
       }
 
-      progressFill.style.width = '92%';
-
-      // 第三階段：串接空間連續的軌跡鏈（Trajectory Linking）
-      const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
-      const minRealFlight = currentMode === 'net' ? 0.04 : 0.25;
-      const maxRealFlight = currentMode === 'net' ? 0.30 : 1.05;
-      const minVideoDur = minRealFlight * slowMoFactor;
-      const maxVideoDur = maxRealFlight * slowMoFactor;
-
-      let bestTrack = null;
-      let bestTrackScore = 0;
-
-      for (let i = 0; i < detections.length - 2; i++) {
-        if (detections[i].x === null) continue;
-        const chain = [detections[i]];
-        let totalPathDist = 0;
-
-        for (let j = i + 1; j < detections.length; j++) {
-          const cand = detections[j];
-          if (cand.x === null) continue;
-
-          const lastPt = chain[chain.length - 1];
-          const dt = cand.t - lastPt.t;
-          if (dt > step * 2.6) break; // 斷訊過久則結束此軌跡
-
-          const totalDur = cand.t - chain[0].t;
-          if (totalDur > maxVideoDur) break;
-
-          const stepDist = Math.hypot(cand.x - lastPt.x, cand.y - lastPt.y);
-          // 單步跳躍過大（雜訊跳點）或幾乎靜止（未出手）則跳過
-          if (stepDist > 0.38 || stepDist < 0.008) continue;
-
-          // 檢查飛行方向一致性（避免進手套/觸網反彈折返）
-          if (chain.length >= 2) {
-            const prevPt = chain[chain.length - 2];
-            const v1x = lastPt.x - prevPt.x, v1y = lastPt.y - prevPt.y;
-            const v2x = cand.x - lastPt.x, v2y = cand.y - lastPt.y;
-            const dot = v1x * v2x + v1y * v2y;
-            if (dot < -0.0001) break;
-          }
-
-          chain.push(cand);
-          totalPathDist += stepDist;
-        }
-
-        const totalDur = chain[chain.length - 1].t - chain[0].t;
-        if (chain.length >= 3 && totalDur >= minVideoDur && totalPathDist > 0.06) {
-          const avgSpeedNorm = totalPathDist / totalDur;
-          const trackScore = avgSpeedNorm * chain.length * totalPathDist;
-          if (trackScore > bestTrackScore) {
-            bestTrackScore = trackScore;
-            bestTrack = chain;
-          }
-        }
-      }
-
-      progressFill.style.width = '100%';
-
-      if (bestTrack && bestTrack.length >= 3) {
-        const firstPt = bestTrack[0];
-        const lastPt = bestTrack[bestTrack.length - 1];
+      if (trackPoints.length >= 2) {
+        const firstPt = trackPoints[0];
+        const lastPt = trackPoints[trackPoints.length - 1];
 
         startTime = firstPt.t;
         endTime = lastPt.t;
+
+        // 若為「局部比例尺測速模式」，根據藍色基準尺像素長度換算這幾格的真實飛行公尺數
+        if (currentMode === 'ruler') {
+          const containerRect = videoContainer.getBoundingClientRect();
+          const rulerRect = rulerOverlay.getBoundingClientRect();
+          const rulerPx = Math.max(10, rulerRect.width);
+          const rulerMetersVal = parseFloat(document.getElementById('rulerMeters').value) || 1.5;
+
+          const ballDxPx = (lastPt.x - firstPt.x) * containerRect.width;
+          const ballDyPx = (lastPt.y - firstPt.y) * containerRect.height;
+          const ballMovedPx = Math.hypot(ballDxPx, ballDyPx);
+
+          rulerComputedMeters = (ballMovedPx / rulerPx) * rulerMetersVal;
+        }
+
         updateTimeDisplays();
         const res = recalculate();
-
-        // 定格在進壘畫面並畫出 AI 追蹤軌跡
-        await seekAndRenderFrame(endTime);
-        updateScrubberUI();
-        drawDetectedTrajectory(bestTrack);
+        drawDetectedTrajectory(trackPoints);
 
         if (currentMode === 'bullpen') {
           const containerRect = videoContainer.getBoundingClientRect();
-          autoPlaceHitMarker(
-            lastPt.x * containerRect.width,
-            lastPt.y * containerRect.height
-          );
+          autoPlaceHitMarker(lastPt.x * containerRect.width, lastPt.y * containerRect.height);
         }
 
-        statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `✅ <b>AI 軌跡鎖定成功</b>（串接 ${bestTrack.length} 個飛行點，畫面綠線即為追蹤路徑）：<br/>` +
-          `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
-          (res ? `｜估算初速 <b>${res.releaseKmh} km/h</b>（若差 1～2 格可用下方按鍵微調）` : '');
+          `✅ <b>AI 成功追蹤 ${trackPoints.length} 格球路</b>（綠線為追蹤軌跡）：<br/>` +
+          `起點 <b>${startTime.toFixed(3)}s</b> → 終點 <b>${endTime.toFixed(3)}s</b>` +
+          (res ? `｜估算球速 <b>${res.releaseKmh} km/h</b>` : '');
       } else {
-        statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `⚠️ <b>未能自動串接完整球路</b>（已成功解碼 ${validFrameCount} 幀，可能因球速過快殘影或背景過亮）。<br/>` +
-          `請直接滑動下方時間軸，搭配「⏮ -1 格 / +1 格」手動定格放球與進壘瞬間！`;
+          `⚠️ <b>未能向後追蹤到連續球影</b>（請確認點擊時畫面正停在「球剛離開指尖」的那一格，且球體清晰無嚴重殘影）。`;
       }
-    } catch (err) {
-      alert('AI 掃描過程發生異常：' + err.message);
     } finally {
-      isAiScanning = false;
-      btnAi.disabled = false;
-      scanOverlay.classList.add('hidden');
+      isTrackingNow = false;
     }
   }
 
-  // 在影片畫面上繪製 AI 抓到的球路軌跡（方便使用者一眼驗證）
   function drawDetectedTrajectory(trackPoints) {
     const rect = videoContainer.getBoundingClientRect();
     trajCanvas.width = rect.width;
     trajCanvas.height = rect.height;
     const ctx = trajCanvas.getContext('2d');
     ctx.clearRect(0, 0, trajCanvas.width, trajCanvas.height);
-
-    if (trackPoints.length < 2) return;
 
     ctx.beginPath();
     trackPoints.forEach((pt, i) => {
@@ -1200,13 +851,12 @@
       const px = pt.x * trajCanvas.width;
       const py = pt.y * trajCanvas.height;
       ctx.beginPath();
-      ctx.arc(px, py, i === 0 || i === trackPoints.length - 1 ? 5 : 3.5, 0, Math.PI * 2);
+      ctx.arc(px, py, i === 0 || i === trackPoints.length - 1 ? 5.5 : 3.5, 0, Math.PI * 2);
       ctx.fillStyle = i === 0 ? '#3b82f6' : (i === trackPoints.length - 1 ? '#ef4444' : '#10b981');
       ctx.fill();
     });
   }
 
-  // 共用進壘紅點標記與好壞球判定函式
   function autoPlaceHitMarker(clickX, clickY) {
     const containerRect = videoContainer.getBoundingClientRect();
     const zoneRect = overlay.getBoundingClientRect();
@@ -1232,102 +882,68 @@
     };
   }
 
-  // 模式切換
+  // =========================================================================
+  // 模式切換與物理距離計算
+  // =========================================================================
   function setMode(mode) {
     currentMode = mode;
     document.getElementById('btnModeBullpen').classList.toggle('active', mode === 'bullpen');
     document.getElementById('btnModeNet').classList.toggle('active', mode === 'net');
+    document.getElementById('btnModeRuler').classList.toggle('active', mode === 'ruler');
 
     const isBullpen = mode === 'bullpen';
-    document.getElementById('heightField').classList.toggle('hidden', !isBullpen);
-    document.getElementById('toggleOverlayBtn').classList.toggle('hidden', !isBullpen);
-    document.getElementById('bullpenHint').classList.toggle('hidden', !isBullpen);
-    document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
-    document.getElementById('endPointLabel').textContent = isBullpen ? '📍 設為進壘幀' : '📍 設為觸網幀';
-    document.getElementById('heroSpeedLabel').textContent = isBullpen
-      ? '估算出手初速（對齊測速槍標準）'
-      : '短距出手初速（3.0m 實測）';
-    document.getElementById('chartCardTitle').textContent = isBullpen
-      ? '📊 進壘落點與訓練統計'
-      : '📊 短距對網訓練統計';
+    const isRuler = mode === 'ruler';
 
-    if (isBullpen && video.src) {
-      overlay.classList.remove('hidden');
+    document.getElementById('heightField').classList.toggle('hidden', !isBullpen);
+    document.getElementById('rulerDistField').classList.toggle('hidden', !isRuler);
+    document.getElementById('toggleOverlayBtn').classList.toggle('hidden', !isBullpen);
+    document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
+
+    overlay.classList.toggle('hidden', !(isBullpen && video.src));
+    rulerOverlay.classList.toggle('hidden', !isRuler);
+    if (!isBullpen) clickMarker.style.display = 'none';
+
+    if (isBullpen) {
+      document.getElementById('endPointLabel').textContent = '📍 設為進壘幀';
+      document.getElementById('heroSpeedLabel').textContent = '估算出手初速（對齊測速槍標準）';
+      document.getElementById('modeHintText').innerHTML =
+        '💡 <b>操作提示：</b>定格在球剛離開手指那一格 → 按「🎯 AI 點球鎖定追蹤」→ 點一下球即可自動測速。';
+    } else if (mode === 'net') {
+      document.getElementById('endPointLabel').textContent = '📍 設為觸網幀';
+      document.getElementById('heroSpeedLabel').textContent = '短距出手初速（3.0m 實測）';
+      document.getElementById('modeHintText').innerHTML =
+        '💡 <b>短距對網：</b>定格在出手瞬間點球追蹤，或手動標記「放球幀」與「觸網幀」。';
     } else {
-      overlay.classList.add('hidden');
-      clickMarker.style.display = 'none';
+      document.getElementById('endPointLabel').textContent = '📍 設為結束幀';
+      document.getElementById('heroSpeedLabel').textContent = '局部出手初速（依藍色基準尺換算）';
+      document.getElementById('modeHintText').innerHTML =
+        '💡 <b>局部比例尺模式（適合沒拍到網子的短片）：</b>請從<b>正側面</b>拍攝，先拖曳畫面上的<b>藍色基準尺</b>對齊已知長度（如地面標記物），再定格出手點球追蹤！';
     }
 
     recalculate();
     updateStats();
   }
 
-  function togglePlay() {
-    if (!video.src || isAiScanning) return;
-    if (video.paused) {
-      clearTrajectoryOverlay();
-      video.playbackRate = playbackRate;
-      video.play();
-      document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
-    } else {
-      video.pause();
-      document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    }
+  function updateRulerLabel() {
+    const val = parseFloat(document.getElementById('rulerMeters').value) || 1.5;
+    document.getElementById('rulerTagText').textContent = `基準尺: ${val.toFixed(2)} m`;
   }
 
-  video.addEventListener('ended', () => {
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-  });
-
-  function toggleSlowRate() {
-    const rates = [0.25, 0.5, 1.0];
-    const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
-    playbackRate = rates[nextIdx];
-    video.playbackRate = playbackRate;
-    document.getElementById('slowMoBtn').textContent = `播放速度: ${playbackRate}x`;
-  }
-
-  function getFpsConfig() {
-    const [fpsStr, timelineMode] = document.getElementById('fpsSelect').value.split('|');
-    return { fps: parseFloat(fpsStr) || 240, timelineMode };
-  }
-
-  function stepFrame(direction) {
-    if (!video.src || isAiScanning) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    const { fps, timelineMode } = getFpsConfig();
-    const stepSeconds = timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
-    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
-  }
-
-  function markStart() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    startTime = video.currentTime;
-    updateTimeDisplays();
-    recalculate();
-  }
-
-  function markEnd() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    endTime = video.currentTime;
-    updateTimeDisplays();
-    recalculate();
-  }
-
-  function updateTimeDisplays() {
-    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `${startTime.toFixed(3)} s` : '--.--- s';
-    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
-  }
-
-  function applyRecommendedFps() {
-    document.getElementById('fpsSelect').value = recommendedFpsTarget;
-    recalculate();
-  }
-
-  // 物理距離與球速計算 + 異常球速防呆偵測
   function getEffectiveDistance() {
-    if (currentMode === 'net') return 3.0;
+    if (currentMode === 'net') {
+      document.getElementById('distanceSummary').innerHTML =
+        `短距對網模式：固定飛行距離 <b>3.00m</b>（建議使用慢動作 240fps 拍攝）`;
+      return 3.0;
+    }
+    if (currentMode === 'ruler') {
+      const m = rulerComputedMeters !== null ? rulerComputedMeters : (parseFloat(document.getElementById('rulerMeters').value) || 1.5);
+      document.getElementById('distanceSummary').innerHTML =
+        rulerComputedMeters !== null
+          ? `局部比例尺換算：球路軌跡實際飛行距離 <b>${m.toFixed(2)}m</b>`
+          : `請先拖曳畫面藍色基準尺對齊已知長度，並使用「🎯 AI 點球鎖定追蹤」`;
+      return Math.max(0.1, m);
+    }
+
     const heightCm = parseFloat(document.getElementById('pitcherHeight').value) || 178;
     const extensionM = (heightCm / 100) * 0.95;
     const actualDist = Math.max(10, 18.44 - extensionM);
@@ -1337,10 +953,6 @@
   }
 
   function recalculate() {
-    if (currentMode === 'net') {
-      document.getElementById('distanceSummary').innerHTML =
-        `短距對網模式：固定飛行距離 <b>3.00m</b>（建議使用慢動作 240fps 拍攝）`;
-    }
     const dist = getEffectiveDistance();
     const { fps, timelineMode } = getFpsConfig();
     const alertBox = document.getElementById('speedGuardAlert');
@@ -1387,9 +999,9 @@
         document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 60fps 一般錄影';
       } else {
         recommendedFpsTarget = '60|real';
-        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認放球與進壘幀！';
+        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認幀數與距離！';
         document.getElementById('guardDesc').textContent =
-          '兩幀時間間隔過短（僅 ' + realFlightSeconds.toFixed(3) + ' 秒），請檢查是否誤標了同一瞬間，或確認距離模式是否正確。';
+          '兩幀間隔僅 ' + realFlightSeconds.toFixed(3) + ' 秒，請確認影片是否為慢動作或檢查距離設定。';
         document.getElementById('guardFixBtn').textContent = '🔄 重設為 60fps 一般錄影';
       }
     } else if (releaseKmh < 35 && timelineMode === 'real') {
@@ -1414,7 +1026,69 @@
     };
   }
 
-  // 球種選擇
+  function applyRecommendedFps() {
+    document.getElementById('fpsSelect').value = recommendedFpsTarget;
+    recalculate();
+  }
+
+  function togglePlay() {
+    if (!video.src || isTrackingNow) return;
+    if (video.paused) {
+      video.playbackRate = playbackRate;
+      video.play();
+      document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+    } else {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
+  }
+
+  video.addEventListener('ended', () => {
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+  });
+
+  function toggleSlowRate() {
+    const rates = [0.25, 0.5, 1.0];
+    const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
+    playbackRate = rates[nextIdx];
+    video.playbackRate = playbackRate;
+    document.getElementById('slowMoBtn').textContent = `播放速度: ${playbackRate}x`;
+  }
+
+  function getFpsConfig() {
+    const [fpsStr, timelineMode] = document.getElementById('fpsSelect').value.split('|');
+    return { fps: parseFloat(fpsStr) || 240, timelineMode };
+  }
+
+  function stepFrame(direction) {
+    if (!video.src || isTrackingNow) return;
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    const { fps, timelineMode } = getFpsConfig();
+    const stepSeconds = timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
+    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
+  }
+
+  function markStart() {
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
+    startTime = video.currentTime;
+    rulerComputedMeters = null;
+    updateTimeDisplays();
+    recalculate();
+  }
+
+  function markEnd() {
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
+    endTime = video.currentTime;
+    updateTimeDisplays();
+    recalculate();
+  }
+
+  function updateTimeDisplays() {
+    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `${startTime.toFixed(3)} s` : '--.--- s';
+    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
+  }
+
   document.querySelectorAll('.pitch-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       document.querySelectorAll('.pitch-chip').forEach(c => c.classList.remove('active'));
@@ -1424,53 +1098,75 @@
     });
   });
 
-  // AR 好球帶框觸控拖曳與縮放
-  let isDragging = false, isResizing = false, dragOffsetX = 0, dragOffsetY = 0;
+  // =========================================================================
+  // 觸控拖曳與縮放（好球帶框 + 藍色比例尺）
+  // =========================================================================
+  let dragTarget = null, dragMode = null, dragOffsetX = 0, dragOffsetY = 0;
 
   overlay.addEventListener('pointerdown', (e) => {
-    if (e.target.id === 'resizeHandle') {
-      isResizing = true;
-    } else {
-      isDragging = true;
-      const rect = overlay.getBoundingClientRect();
-      dragOffsetX = e.clientX - rect.left;
-      dragOffsetY = e.clientY - rect.top;
-    }
+    if (isArmedForTap) return;
+    dragTarget = overlay;
+    dragMode = e.target.id === 'resizeHandle' ? 'resize' : 'move';
+    const rect = overlay.getBoundingClientRect();
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
+    e.stopPropagation();
+  });
+
+  rulerOverlay.addEventListener('pointerdown', (e) => {
+    if (isArmedForTap) return;
+    dragTarget = rulerOverlay;
+    dragMode = e.target.id === 'rulerResizeHandle' ? 'resize' : 'move';
+    const rect = rulerOverlay.getBoundingClientRect();
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
     e.stopPropagation();
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (!isDragging && !isResizing) return;
+    if (!dragTarget) return;
     const containerRect = videoContainer.getBoundingClientRect();
-    const overlayRect = overlay.getBoundingClientRect();
+    const elRect = dragTarget.getBoundingClientRect();
 
-    if (isDragging) {
+    if (dragMode === 'move') {
       let newLeft = ((e.clientX - containerRect.left - dragOffsetX) / containerRect.width) * 100;
       let newTop = ((e.clientY - containerRect.top - dragOffsetY) / containerRect.height) * 100;
-      newLeft = Math.max(0, Math.min(100 - (overlayRect.width / containerRect.width) * 100, newLeft));
-      newTop = Math.max(0, Math.min(100 - (overlayRect.height / containerRect.height) * 100, newTop));
-      overlay.style.left = `${newLeft}%`;
-      overlay.style.top = `${newTop}%`;
-    } else if (isResizing) {
-      let newWidth = ((e.clientX - overlayRect.left) / containerRect.width) * 100;
-      let newHeight = ((e.clientY - overlayRect.top) / containerRect.height) * 100;
-      overlay.style.width = `${Math.max(12, Math.min(85, newWidth))}%`;
-      overlay.style.height = `${Math.max(15, Math.min(85, newHeight))}%`;
+      newLeft = Math.max(0, Math.min(100 - (elRect.width / containerRect.width) * 100, newLeft));
+      newTop = Math.max(0, Math.min(100 - (elRect.height / containerRect.height) * 100, newTop));
+      dragTarget.style.left = `${newLeft}%`;
+      dragTarget.style.top = `${newTop}%`;
+    } else if (dragMode === 'resize') {
+      let newWidth = ((e.clientX - elRect.left) / containerRect.width) * 100;
+      dragTarget.style.width = `${Math.max(10, Math.min(88, newWidth))}%`;
+      if (dragTarget === overlay) {
+        let newHeight = ((e.clientY - elRect.top) / containerRect.height) * 100;
+        dragTarget.style.height = `${Math.max(15, Math.min(85, newHeight))}%`;
+      }
     }
   });
 
   window.addEventListener('pointerup', () => {
-    isDragging = false;
-    isResizing = false;
+    dragTarget = null;
+    dragMode = null;
   });
 
-  // 手動點擊標記進壘位置
+  // 畫面點擊事件：若處於「點球追蹤模式」則執行追蹤；否則在牛棚模式標記好壞球落點
   videoContainer.addEventListener('click', (e) => {
-    if (currentMode !== 'bullpen' || !video.src || isAiScanning || e.target.id === 'resizeHandle') return;
+    if (!video.src || isTrackingNow) return;
+    if (e.target.id === 'resizeHandle' || e.target.id === 'rulerResizeHandle') return;
+
     const containerRect = videoContainer.getBoundingClientRect();
     const clickX = e.clientX - containerRect.left;
     const clickY = e.clientY - containerRect.top;
-    autoPlaceHitMarker(clickX, clickY);
+
+    if (isArmedForTap) {
+      executeTapToTrack(clickX / containerRect.width, clickY / containerRect.height);
+      return;
+    }
+
+    if (currentMode === 'bullpen') {
+      autoPlaceHitMarker(clickX, clickY);
+    }
   });
 
   function toggleOverlayVisibility() {
@@ -1482,7 +1178,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert('請先點擊「🤖 AI 自動判別球速」或手動標記「放球幀」與「進壘幀」！');
+      return alert('請先使用「🎯 AI 點球鎖定追蹤」或手動標記起始與結束幀！');
     }
 
     if (hasAbnormalSpeed) {
@@ -1490,9 +1186,10 @@
       if (!proceed) return;
     }
 
+    const modeName = currentMode === 'bullpen' ? '牛棚 18.44m' : (currentMode === 'net' ? '短距 3.0m' : '比例尺測速');
     const record = {
       id: Date.now(),
-      mode: currentMode === 'bullpen' ? '牛棚 18.44m' : '短距 3.0m',
+      mode: modeName,
       modeKey: currentMode,
       pitchType: selectedPitchType,
       color: selectedPitchColor,
@@ -1527,7 +1224,7 @@
     const tbody = document.getElementById('recordTableBody');
     tbody.innerHTML = records.map((r, idx) => {
       const num = records.length - idx;
-      let locHtml = '<span style="color:var(--muted);">—</span>';
+      let locHtml = `<span style="color:var(--muted);">${r.mode}</span>`;
       if (r.location) {
         locHtml = r.location.isStrike
           ? `<span class="tag-strike">${r.location.zoneLabel}</span>`
