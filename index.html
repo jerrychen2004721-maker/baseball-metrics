@@ -36,25 +36,24 @@
     .card-title { font-size: 0.95rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .action-group { display: flex; flex-wrap: wrap; gap: 6px; }
 
+    /* Tip Banner */
+    .fps-tip-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     /* Video & Overlay Container */
     .video-wrapper { position: relative; width: 100%; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16/9; max-height: 68vh; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
     video { width: 100%; height: 100%; object-fit: contain; display: block; }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 20px; pointer-events: none; }
-
-    /* Recording Indicator */
-    .rec-badge {
-      position: absolute; top: 12px; left: 12px; background: rgba(239, 68, 68, 0.9); color: #fff;
-      font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 99px;
-      display: flex; align-items: center; gap: 6px; z-index: 10; animation: pulse 1.2s infinite;
-    }
-    .rec-dot { width: 8px; height: 8px; background: #fff; border-radius: 50%; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-
-    /* Live Camera Floating Record Button */
-    .live-rec-bar {
-      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 10px; z-index: 15;
-    }
 
     /* AR Strike Zone Overlay */
     #strikeZoneOverlay {
@@ -89,7 +88,6 @@
     .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 800; }
     .btn-warning { background: rgba(245, 158, 11, 0.2); border-color: var(--warning); color: #fcd34d; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
-    .btn-rec { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45); }
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
 
     .frame-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -145,46 +143,32 @@
 </header>
 
 <div class="main-grid">
-  <!-- Left Column: Video & Camera Analyzer -->
+  <!-- Left Column: Video Analyzer -->
   <div>
     <div class="card">
       <div class="card-title">
-        <span>1. 拍攝與逐格分析</span>
+        <span>1. 影片逐格分析播放器</span>
         <div class="action-group">
-          <!-- 新增功能 1：網頁內直接開啟相機取景錄影（可先對準 AR 好球帶框） -->
-          <button class="btn btn-accent btn-sm" id="btnOpenCamera" onclick="toggleCameraPreview()">
-            📷 現場直接拍攝
-          </button>
-          <!-- 新增功能 2：直接呼叫手機原生相機錄影（支援系統高幀率慢動作） -->
-          <label class="btn btn-warning btn-sm" style="cursor:pointer;" title="開啟手機原生相機錄影，拍完直接匯入">
-            🎥 原生相機
+          <label class="btn btn-accent btn-sm" style="cursor:pointer;" title="開啟手機相機錄影，拍完直接載入分析">
+            🎥 拍攝投球影片
             <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
           </label>
-          <!-- 原有功能：從相簿匯入 -->
           <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-            📂 匯入影片
+            📂 匯入相簿影片
             <input type="file" id="videoInput" accept="video/*" style="display:none;" />
           </label>
         </div>
       </div>
 
+      <div class="fps-tip-banner">
+        ⚡ <b>拍攝建議：</b>請切換手機相機的 <b>「慢動作 240fps」</b> 模式錄影，每格僅 0.004 秒，測速誤差可壓在 ±1 km/h 內！
+      </div>
+
       <div class="video-wrapper" id="videoContainer">
         <video id="videoPlayer" playsinline muted></video>
         <div class="upload-placeholder" id="placeholderText">
-          點擊右上方「📷 現場直接拍攝」或「📂 匯入影片」<br />
-          <small>支援本機鏡頭取景對框錄影，或匯入慢動作影片（全程本機運算）</small>
-        </div>
-
-        <!-- 錄影中紅點提示 -->
-        <div id="recBadge" class="rec-badge hidden">
-          <span class="rec-dot"></span>
-          <span id="recTimer">REC 00:00</span>
-        </div>
-
-        <!-- 相機預覽時的懸浮錄影控制列 -->
-        <div id="liveRecBar" class="live-rec-bar hidden">
-          <button class="btn btn-rec" id="btnRecordToggle" onclick="toggleRecording()">⏺ 開始錄影</button>
-          <button class="btn" onclick="stopCameraStream()">✖ 關閉鏡頭</button>
+          點擊右上方「🎥 拍攝投球影片」或「📂 匯入相簿影片」<br />
+          <small>建議使用慢動作 240fps 錄影（全程本機運算不上傳）</small>
         </div>
 
         <!-- AR Strike Zone Overlay (Bullpen Mode Only) -->
@@ -218,7 +202,7 @@
         </div>
       </div>
       <div id="bullpenHint" style="font-size:0.78rem; color:var(--muted); margin-top:8px;">
-        💡 <b>拍攝技巧：</b>點「📷 現場直接拍攝」可先拖曳白色九宮格對齊本壘板再錄影；拍完自動進入逐格定格，點擊球進壘位置即可標記落點。
+        💡 <b>操作提示：</b>拖曳白色九宮格對齊捕手好球帶，定格在「進壘幀」後直接點擊影片上球的位置即可自動標記落點。
       </div>
     </div>
   </div>
@@ -236,11 +220,11 @@
         <div class="field">
           <label for="fpsSelect">錄影幀率 / 時間軸模式</label>
           <select id="fpsSelect" onchange="recalculate()">
+            <option value="240|stretched" selected>240 fps (慢動作 8x 拉長 - 推薦)</option>
+            <option value="120|stretched">120 fps (慢動作 4x 拉長)</option>
+            <option value="60|real">60 fps (一般流暢錄影)</option>
             <option value="30|real">30 fps (一般錄影)</option>
-            <option value="60|real" selected>60 fps (網頁直拍 / 流暢錄影)</option>
-            <option value="120|stretched">120 fps (手機慢動作 4x 拉長)</option>
-            <option value="240|stretched">240 fps (手機慢動作 8x 拉長)</option>
-            <option value="120|real">120 fps (原生時間軸無拉長)</option>
+            <option value="240|real">240 fps (原生時間軸無拉長)</option>
           </select>
         </div>
       </div>
@@ -350,15 +334,6 @@
   let lastClickNormalized = null;
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
-  // Camera & Recording State
-  let mediaStream = null;
-  let mediaRecorder = null;
-  let recordedChunks = [];
-  let isCameraLive = false;
-  let isRecording = false;
-  let recStartTimestamp = 0;
-  let recTimerInterval = null;
-
   const video = document.getElementById('videoPlayer');
   const videoContainer = document.getElementById('videoContainer');
   const overlay = document.getElementById('strikeZoneOverlay');
@@ -380,16 +355,15 @@
 
   // 鍵盤左右鍵逐格微調
   window.addEventListener('keydown', (e) => {
-    if (isCameraLive || document.activeElement.tagName === 'INPUT') return;
+    if (document.activeElement.tagName === 'INPUT') return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); stepFrame(-1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); stepFrame(1); }
   });
 
   // 共用載入影片函式
-  function loadVideoBlob(fileOrBlob, autoSet60Fps = false) {
-    stopCameraStream(false);
-    const url = URL.createObjectURL(fileOrBlob);
-    video.srcObject = null;
+  function loadVideoFile(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
     video.src = url;
     video.muted = true;
     video.playbackRate = playbackRate;
@@ -401,10 +375,6 @@
     lastClickNormalized = null;
     clickMarker.style.display = 'none';
     updateTimeDisplays();
-
-    if (autoSet60Fps) {
-      document.getElementById('fpsSelect').value = '60|real';
-    }
     recalculate();
 
     if (currentMode === 'bullpen') {
@@ -413,132 +383,13 @@
     }
   }
 
-  // 從相簿匯入 & 原生相機拍攝匯入
-  document.getElementById('videoInput').addEventListener('change', (e) => {
-    if (e.target.files[0]) loadVideoBlob(e.target.files[0]);
-  });
+  // 拍攝投球影片 & 匯入相簿影片
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
-    if (e.target.files[0]) loadVideoBlob(e.target.files[0]);
+    loadVideoFile(e.target.files[0]);
   });
-
-  // ==========================================
-  // 網頁內直接開啟相機取景 + 錄影測量
-  // ==========================================
-  async function toggleCameraPreview() {
-    if (isCameraLive) {
-      stopCameraStream();
-      return;
-    }
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 60, min: 30 }
-        },
-        audio: false
-      });
-
-      isCameraLive = true;
-      video.src = '';
-      video.srcObject = mediaStream;
-      await video.play();
-
-      document.getElementById('placeholderText').style.display = 'none';
-      document.getElementById('liveRecBar').classList.remove('hidden');
-      document.getElementById('playbackControls').classList.add('hidden');
-      document.getElementById('btnOpenCamera').textContent = '⏹ 結束拍攝模式';
-
-      if (currentMode === 'bullpen') {
-        overlay.classList.remove('hidden');
-      }
-    } catch (err) {
-      alert('無法開啟相機（請確認使用 HTTPS 網址並允許相機權限），您也可以點擊「🎥 原生相機」進行拍攝！\n錯誤訊息：' + err.message);
-    }
-  }
-
-  function toggleRecording() {
-    if (!isRecording) {
-      startRecording();
-    } else {
-      stopRecordingAndAnalyze();
-    }
-  }
-
-  function startRecording() {
-    if (!mediaStream) return;
-    recordedChunks = [];
-
-    // 優先選用相容性最佳的 MP4 / WebM 編碼
-    const mimeTypes = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
-    const supportedType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
-
-    try {
-      mediaRecorder = supportedType
-        ? new MediaRecorder(mediaStream, { mimeType: supportedType })
-        : new MediaRecorder(mediaStream);
-    } catch (e) {
-      mediaRecorder = new MediaRecorder(mediaStream);
-    }
-
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-    };
-
-    mediaRecorder.onstop = () => {
-      const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/mp4' });
-      // 錄影結束後直接把影片載入播放器，保留剛剛對準的好球帶框位置！
-      loadVideoBlob(blob, true);
-    };
-
-    mediaRecorder.start(100);
-    isRecording = true;
-    recStartTimestamp = Date.now();
-    document.getElementById('recBadge').classList.remove('hidden');
-    document.getElementById('btnRecordToggle').textContent = '⏹ 停止並立即分析';
-    document.getElementById('btnRecordToggle').classList.replace('btn-rec', 'btn-accent');
-
-    recTimerInterval = setInterval(() => {
-      const sec = Math.floor((Date.now() - recStartTimestamp) / 1000);
-      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-      const ss = String(sec % 60).padStart(2, '0');
-      document.getElementById('recTimer').textContent = `REC ${mm}:${ss}`;
-    }, 250);
-  }
-
-  function stopRecordingAndAnalyze() {
-    if (mediaRecorder && isRecording) {
-      isRecording = false;
-      clearInterval(recTimerInterval);
-      document.getElementById('recBadge').classList.add('hidden');
-      document.getElementById('btnRecordToggle').textContent = '⏺ 開始錄影';
-      document.getElementById('btnRecordToggle').classList.replace('btn-accent', 'btn-rec');
-      mediaRecorder.stop();
-    }
-  }
-
-  function stopCameraStream(resetPlaceholder = true) {
-    if (isRecording) {
-      isRecording = false;
-      clearInterval(recTimerInterval);
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-    }
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(track => track.stop());
-      mediaStream = null;
-    }
-    isCameraLive = false;
-    document.getElementById('recBadge').classList.add('hidden');
-    document.getElementById('liveRecBar').classList.add('hidden');
-    document.getElementById('playbackControls').classList.remove('hidden');
-    document.getElementById('btnOpenCamera').textContent = '📷 現場直接拍攝';
-
-    if (resetPlaceholder && !video.src) {
-      video.srcObject = null;
-      document.getElementById('placeholderText').style.display = 'block';
-    }
-  }
+  document.getElementById('videoInput').addEventListener('change', (e) => {
+    loadVideoFile(e.target.files[0]);
+  });
 
   // ==========================================
   // Mode Switch & Video Step Controls
@@ -561,7 +412,7 @@
       ? '3. 進壘落點圖與訓練統計'
       : '3. 短距對網訓練統計';
 
-    if (isBullpen && (video.src || isCameraLive)) {
+    if (isBullpen && video.src) {
       overlay.classList.remove('hidden');
     } else {
       overlay.classList.add('hidden');
@@ -573,7 +424,7 @@
   }
 
   function togglePlay() {
-    if (!video.src || isCameraLive) return;
+    if (!video.src) return;
     if (video.paused) {
       video.playbackRate = playbackRate;
       video.play();
@@ -598,11 +449,11 @@
 
   function getFpsConfig() {
     const [fpsStr, timelineMode] = document.getElementById('fpsSelect').value.split('|');
-    return { fps: parseFloat(fpsStr) || 60, timelineMode };
+    return { fps: parseFloat(fpsStr) || 240, timelineMode };
   }
 
   function stepFrame(direction) {
-    if (!video.src || isCameraLive) return;
+    if (!video.src) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     const { fps, timelineMode } = getFpsConfig();
@@ -611,14 +462,14 @@
   }
 
   function markStart() {
-    if (!video.src || isCameraLive) return alert('請先完成拍攝或匯入投球影片！');
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
     startTime = video.currentTime;
     updateTimeDisplays();
     recalculate();
   }
 
   function markEnd() {
-    if (!video.src || isCameraLive) return alert('請先完成拍攝或匯入投球影片！');
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
     endTime = video.currentTime;
     updateTimeDisplays();
     recalculate();
@@ -645,7 +496,7 @@
   function recalculate() {
     if (currentMode === 'net') {
       document.getElementById('distanceSummary').innerHTML =
-        `短距對網模式：固定飛行距離 <b>3.00m</b>（建議使用高幀率拍攝）`;
+        `短距對網模式：固定飛行距離 <b>3.00m</b>（建議使用慢動作 240fps 拍攝）`;
     }
     const dist = getEffectiveDistance();
     const { fps, timelineMode } = getFpsConfig();
@@ -735,7 +586,7 @@
   });
 
   videoContainer.addEventListener('click', (e) => {
-    if (currentMode !== 'bullpen' || !video.src || isCameraLive || e.target.id === 'resizeHandle') return;
+    if (currentMode !== 'bullpen' || !video.src || e.target.id === 'resizeHandle') return;
     const containerRect = videoContainer.getBoundingClientRect();
     const zoneRect = overlay.getBoundingClientRect();
 
