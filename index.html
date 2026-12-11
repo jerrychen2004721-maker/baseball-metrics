@@ -172,7 +172,7 @@
     .ai-scan-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(11, 15, 23, 0.84);
+      background: rgba(11, 15, 23, 0.86);
       backdrop-filter: blur(4px);
       display: flex;
       flex-direction: column;
@@ -217,7 +217,7 @@
       border-radius: 9px;
       font-size: 0.78rem;
       margin-top: 8px;
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     /* Tip Banner */
@@ -289,6 +289,14 @@
       height: 100%;
       object-fit: contain;
       display: block;
+    }
+    #trajectoryOverlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
     }
     .upload-placeholder {
       position: absolute;
@@ -572,9 +580,9 @@
     </label>
   </div>
 
-  <!-- 新增：AI 自動判別球速主按鍵 -->
+  <!-- AI 自動判別球速主按鍵 -->
   <button type="button" class="ai-detect-btn" id="btnAiDetect" onclick="runAiAutoDetect()">
-    🤖 AI 自動判別球速（自動抓取放球與進壘幀）
+    🤖 AI 自動判別球速（自動追蹤球路軌跡）
   </button>
 
   <div class="fps-tip-banner">
@@ -582,17 +590,20 @@
   </div>
 
   <div class="video-wrapper" id="videoContainer">
-    <video id="videoPlayer" playsinline webkit-playsinline muted></video>
+    <video id="videoPlayer" playsinline webkit-playsinline muted preload="auto"></video>
+    <!-- AI 軌跡疊加畫布 -->
+    <canvas id="trajectoryOverlayCanvas"></canvas>
+
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b><br />
-      <small>匯入後可直接點「🤖 AI 自動判別球速」或手動逐格微調</small>
+      <small>匯入後點「🤖 AI 自動判別球速」或手動逐格微調</small>
     </div>
 
     <!-- AI 掃描分析進度遮罩 -->
     <div class="ai-scan-overlay hidden" id="aiScanOverlay">
       <div class="scan-spinner"></div>
-      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">AI 正在追蹤球體飛行軌跡...</div>
-      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">分析逐幀高亮度位移與加速度峰值</div>
+      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">AI 正在解碼並追蹤球路...</div>
+      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">同步手機 GPU 影格與背景差分演算</div>
       <div class="scan-bar-wrap">
         <div class="scan-bar-fill" id="aiScanProgress"></div>
       </div>
@@ -623,7 +634,7 @@
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 AI 判別後可再用下方「-1 格 / +1 格」微調確認，並點擊進壘球體位置標記好壞球落點。
+    💡 綠線為 AI 偵測到的球路軌跡；可用下方「-1 格 / +1 格」微調確認，並點擊進壘球體位置標記落點。
   </div>
 </div>
 
@@ -786,6 +797,7 @@
   const videoScrubber = document.getElementById('videoScrubber');
   const overlay = document.getElementById('strikeZoneOverlay');
   const clickMarker = document.getElementById('clickMarker');
+  const trajCanvas = document.getElementById('trajectoryOverlayCanvas');
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
@@ -794,7 +806,6 @@
     drawZoneCanvas();
   });
 
-  // 自動適應直拍或橫拍影片比例
   video.addEventListener('loadedmetadata', () => {
     if (video.videoWidth && video.videoHeight) {
       videoContainer.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
@@ -815,7 +826,13 @@
     if (!video.duration || isAiScanning) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    clearTrajectoryOverlay();
     video.currentTime = (val / 1000) * video.duration;
+  }
+
+  function clearTrajectoryOverlay() {
+    const ctx = trajCanvas.getContext('2d');
+    ctx.clearRect(0, 0, trajCanvas.width, trajCanvas.height);
   }
 
   // 共用載入影片函式
@@ -828,6 +845,7 @@
     document.getElementById('placeholderText').style.display = 'none';
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     document.getElementById('aiStatusPill').classList.add('hidden');
+    clearTrajectoryOverlay();
 
     startTime = null;
     endTime = null;
@@ -850,21 +868,54 @@
   });
 
   // =========================================================================
-  // 🤖 AI 視覺自動追蹤判別球速引擎 (Frame Differencing + White-Ball Velocity Peak)
+  // 🤖 AI 視覺自動追蹤判別球速引擎 V2（手機 GPU 防黑幀 + 動態背景差分 + 軌跡繪製）
   // =========================================================================
-  function seekVideoAsync(targetTime) {
+  function seekAndRenderFrame(targetTime) {
     return new Promise((resolve) => {
       const clamped = Math.max(0, Math.min(video.duration || 0, targetTime));
-      if (Math.abs(video.currentTime - clamped) < 0.001) {
-        return resolve();
-      }
-      const onSeeked = () => {
-        video.removeEventListener('seeked', onSeeked);
-        resolve();
+      const finishRender = () => {
+        // 等待兩個動畫幀讓手機瀏覽器把硬體解碼紋理上傳至 Canvas
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
       };
+
+      if (Math.abs(video.currentTime - clamped) < 0.001 && video.readyState >= 2) {
+        return finishRender();
+      }
+
+      let resolved = false;
+      const onSeeked = () => {
+        if (resolved) return;
+        resolved = true;
+        video.removeEventListener('seeked', onSeeked);
+        finishRender();
+      };
+
       video.addEventListener('seeked', onSeeked);
       video.currentTime = clamped;
+
+      // 超時保護（避免某些手機編碼在最後一幀卡住 seeked）
+      setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          video.removeEventListener('seeked', onSeeked);
+          resolve();
+        }
+      }, 280);
     });
+  }
+
+  // 檢查畫布是否為手機 GPU 尚未解碼完成的黑幀
+  function isBlackFrame(grayArr) {
+    let sampleSum = 0;
+    const step = Math.max(1, Math.floor(grayArr.length / 200));
+    let count = 0;
+    for (let i = 0; i < grayArr.length; i += step) {
+      sampleSum += grayArr[i];
+      count++;
+    }
+    return (sampleSum / count) < 4;
   }
 
   async function runAiAutoDetect() {
@@ -876,6 +927,8 @@
     isAiScanning = true;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    clearTrajectoryOverlay();
+
     const btnAi = document.getElementById('btnAiDetect');
     const scanOverlay = document.getElementById('aiScanOverlay');
     const progressFill = document.getElementById('aiScanProgress');
@@ -887,7 +940,13 @@
     progressFill.style.width = '5%';
 
     try {
-      // 建立低解析度高速運算畫布（160px 寬度足以精準追蹤球體且手機處理極快）
+      // 喚醒手機硬體解碼管線（短暫 play -> pause 可大幅減少 iOS Safari 黑幀）
+      try {
+        await video.play();
+        await new Promise(r => setTimeout(r, 60));
+        video.pause();
+      } catch (e) {}
+
       const procW = 160;
       const aspect = (video.videoHeight && video.videoWidth) ? (video.videoHeight / video.videoWidth) : (9 / 16);
       const procH = Math.max(90, Math.round(procW * aspect));
@@ -897,159 +956,213 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
       const { fps, timelineMode } = getFpsConfig();
-      // 採樣步長：針對長慢動作影片自動限制最大採樣數在 ~180 幀內以兼顧速度與精度
       const rawStep = timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
-      const maxSamples = 180;
+      const maxSamples = 140; // 控制採樣上限讓手機 2~3 秒內掃描完成
       const step = Math.max(rawStep, video.duration / maxSamples);
 
-      const framesData = [];
-      let prevGray = null;
+      const capturedFrames = [];
+      const bgAccum = new Float32Array(procW * procH);
+      let validFrameCount = 0;
 
+      // 第一階段：擷取各時間點影格並建立動態背景模型
       for (let t = 0; t <= video.duration; t += step) {
-        await seekVideoAsync(t);
+        await seekAndRenderFrame(t);
         ctx.drawImage(video, 0, 0, procW, procH);
-        const imgData = ctx.getImageData(0, 0, procW, procH).data;
-        const currGray = new Uint8Array(procW * procH);
+        let imgData = ctx.getImageData(0, 0, procW, procH).data;
+        let gray = new Uint8Array(procW * procH);
 
-        // 轉為高對比灰階（強調白色球體亮度）
         for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
           const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
-          // 白色棒球在 R,G,B 三通道皆高；扣除偏色背景雜訊
-          const minChannel = Math.min(r, g, b);
-          const luma = (r * 0.3 + g * 0.59 + b * 0.11);
-          currGray[p] = Math.round(luma * 0.65 + minChannel * 0.35);
+          // 強調白色棒球（三通道皆亮且低飽和度）
+          const minC = Math.min(r, g, b);
+          const maxC = Math.max(r, g, b);
+          const whiteness = minC * 0.6 + (255 - (maxC - minC)) * 0.4;
+          gray[p] = Math.round(whiteness);
         }
 
-        if (prevGray) {
-          // 尋找動態變化且高亮度（白色球體）的區域質心
-          let sumX = 0, sumY = 0, sumWeight = 0;
-          for (let y = 2; y < procH - 2; y++) {
-            for (let x = 2; x < procW - 2; x++) {
-              const idx = y * procW + x;
-              const diff = currGray[idx] - prevGray[idx]; // 正值代表白色物體剛進入該像素
-              if (diff > 28 && currGray[idx] > 125) {
-                const w = diff * (currGray[idx] / 255);
-                sumX += x * w;
-                sumY += y * w;
-                sumWeight += w;
-              }
+        // 若抓到黑幀，再等一次短暫播放喚醒重抓
+        if (isBlackFrame(gray) && t < video.duration - 0.1) {
+          try {
+            await video.play();
+            await new Promise(r => setTimeout(r, 40));
+            video.pause();
+            ctx.drawImage(video, 0, 0, procW, procH);
+            imgData = ctx.getImageData(0, 0, procW, procH).data;
+            for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+              const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
+              const minC = Math.min(r, g, b);
+              const maxC = Math.max(r, g, b);
+              gray[p] = Math.round(minC * 0.6 + (255 - (maxC - minC)) * 0.4);
             }
-          }
-
-          if (sumWeight > 45) {
-            framesData.push({
-              t,
-              x: (sumX / sumWeight) / procW,
-              y: (sumY / sumWeight) / procH,
-              energy: sumWeight
-            });
-          } else {
-            framesData.push({ t, x: null, y: null, energy: 0 });
-          }
+          } catch (e) {}
         }
 
-        prevGray = currGray;
-        const pct = Math.min(98, Math.round((t / video.duration) * 100));
+        if (!isBlackFrame(gray)) {
+          capturedFrames.push({ t, gray });
+          for (let p = 0; p < gray.length; p++) {
+            bgAccum[p] += gray[p];
+          }
+          validFrameCount++;
+        }
+
+        const pct = Math.min(80, Math.round((t / video.duration) * 80));
         progressFill.style.width = `${pct}%`;
       }
 
-      // 計算連續有效偵測幀的位移速度序列
-      const segments = [];
-      for (let i = 1; i < framesData.length; i++) {
-        const a = framesData[i - 1];
-        const b = framesData[i];
-        if (a.x !== null && b.x !== null) {
-          const dt = b.t - a.t;
-          const distNorm = Math.hypot(b.x - a.x, b.y - a.y);
-          const vel = distNorm / Math.max(0.001, dt);
-          segments.push({
-            tStart: a.t,
-            tEnd: b.t,
-            vel,
-            dx: b.x - a.x,
-            dy: b.y - a.y,
-            endX: b.x,
-            endY: b.y
+      if (validFrameCount < 6) {
+        statusPill.classList.remove('hidden');
+        statusPill.innerHTML =
+          `⚠️ <b>手機瀏覽器無法讀取此影片編碼影格</b>（可能為 HDR / HEVC 保護格式），請改用下方「-1 格 / +1 格」手動定格測量。`;
+        return;
+      }
+
+      // 計算平均靜態背景
+      const bgModel = new Uint8Array(procW * procH);
+      for (let p = 0; p < bgModel.length; p++) {
+        bgModel[p] = Math.round(bgAccum[p] / validFrameCount);
+      }
+
+      // 第二階段：逐幀尋找「相對背景突出的小型白色運動物體（棒球）」
+      const detections = [];
+      for (let f = 1; f < capturedFrames.length; f++) {
+        const curr = capturedFrames[f].gray;
+        const prev = capturedFrames[f - 1].gray;
+
+        // 找出每個 4x4 區塊中「同時比背景亮 & 比前一幀亮」的峰值區塊（避免大片身體晃動拉偏質心）
+        let bestBlockScore = 0;
+        let bestBx = -1, bestBy = -1;
+
+        for (let y = 4; y < procH - 4; y += 2) {
+          for (let x = 4; x < procW - 4; x += 2) {
+            const idx = y * procW + x;
+            const bgDiff = curr[idx] - bgModel[idx];
+            const frameDiff = curr[idx] - prev[idx];
+
+            // 放寬門檻（適應陰天/室內），只要明顯比背景與前一幀亮即納入候選
+            if (bgDiff > 16 && frameDiff > 14 && curr[idx] > 75) {
+              const score = bgDiff * 0.6 + frameDiff * 0.4;
+              if (score > bestBlockScore) {
+                bestBlockScore = score;
+                bestBx = x;
+                bestBy = y;
+              }
+            }
+          }
+        }
+
+        if (bestBx !== -1) {
+          // 在最佳區塊周圍 7x7 視窗內計算精確質心
+          let sx = 0, sy = 0, sw = 0;
+          for (let dy = -3; dy <= 3; dy++) {
+            for (let dx = -3; dx <= 3; dx++) {
+              const idx = (bestBy + dy) * procW + (bestBx + dx);
+              const w = Math.max(0, (curr[idx] - bgModel[idx]) + (curr[idx] - prev[idx]));
+              sx += (bestBx + dx) * w;
+              sy += (bestBy + dy) * w;
+              sw += w;
+            }
+          }
+          detections.push({
+            t: capturedFrames[f].t,
+            x: (sx / sw) / procW,
+            y: (sy / sw) / procH,
+            score: bestBlockScore
           });
+        } else {
+          detections.push({ t: capturedFrames[f].t, x: null, y: null, score: 0 });
         }
       }
 
-      // 找出連續高速飛行區間（過濾掉投手抬腳準備動作）
-      let bestWindow = null;
-      let bestScore = 0;
+      progressFill.style.width = '92%';
 
-      // 預期飛行時間視窗（換算成影片時間軸秒數）
+      // 第三階段：串接空間連續的軌跡鏈（Trajectory Linking）
       const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
-      const minRealFlight = currentMode === 'net' ? 0.045 : 0.28;
-      const maxRealFlight = currentMode === 'net' ? 0.25 : 0.95;
+      const minRealFlight = currentMode === 'net' ? 0.04 : 0.25;
+      const maxRealFlight = currentMode === 'net' ? 0.30 : 1.05;
       const minVideoDur = minRealFlight * slowMoFactor;
       const maxVideoDur = maxRealFlight * slowMoFactor;
 
-      for (let i = 0; i < segments.length; i++) {
-        if (segments[i].vel < 0.15) continue;
-        let accumDist = 0;
-        let consistentDirCount = 0;
-        const baseDx = segments[i].dx;
-        const baseDy = segments[i].dy;
+      let bestTrack = null;
+      let bestTrackScore = 0;
 
-        for (let j = i; j < segments.length; j++) {
-          const dur = segments[j].tEnd - segments[i].tStart;
-          if (dur > maxVideoDur) break;
+      for (let i = 0; i < detections.length - 2; i++) {
+        if (detections[i].x === null) continue;
+        const chain = [detections[i]];
+        let totalPathDist = 0;
 
-          // 檢查飛行方向是否一致（避免算入觸網或進手套後的反彈折返）
-          const dot = segments[j].dx * baseDx + segments[j].dy * baseDy;
-          if (j > i && dot < -0.0002) break;
+        for (let j = i + 1; j < detections.length; j++) {
+          const cand = detections[j];
+          if (cand.x === null) continue;
 
-          accumDist += Math.hypot(segments[j].dx, segments[j].dy);
-          consistentDirCount++;
+          const lastPt = chain[chain.length - 1];
+          const dt = cand.t - lastPt.t;
+          if (dt > step * 2.6) break; // 斷訊過久則結束此軌跡
 
-          if (dur >= minVideoDur && consistentDirCount >= 3) {
-            const avgVel = accumDist / dur;
-            const score = avgVel * Math.sqrt(consistentDirCount);
-            if (score > bestScore) {
-              bestScore = score;
-              bestWindow = {
-                releaseTime: segments[i].tStart,
-                catchTime: segments[j].tEnd,
-                endNormX: segments[j].endX,
-                endNormY: segments[j].endY,
-                framesMatched: consistentDirCount
-              };
-            }
+          const totalDur = cand.t - chain[0].t;
+          if (totalDur > maxVideoDur) break;
+
+          const stepDist = Math.hypot(cand.x - lastPt.x, cand.y - lastPt.y);
+          // 單步跳躍過大（雜訊跳點）或幾乎靜止（未出手）則跳過
+          if (stepDist > 0.38 || stepDist < 0.008) continue;
+
+          // 檢查飛行方向一致性（避免進手套/觸網反彈折返）
+          if (chain.length >= 2) {
+            const prevPt = chain[chain.length - 2];
+            const v1x = lastPt.x - prevPt.x, v1y = lastPt.y - prevPt.y;
+            const v2x = cand.x - lastPt.x, v2y = cand.y - lastPt.y;
+            const dot = v1x * v2x + v1y * v2y;
+            if (dot < -0.0001) break;
+          }
+
+          chain.push(cand);
+          totalPathDist += stepDist;
+        }
+
+        const totalDur = chain[chain.length - 1].t - chain[0].t;
+        if (chain.length >= 3 && totalDur >= minVideoDur && totalPathDist > 0.06) {
+          const avgSpeedNorm = totalPathDist / totalDur;
+          const trackScore = avgSpeedNorm * chain.length * totalPathDist;
+          if (trackScore > bestTrackScore) {
+            bestTrackScore = trackScore;
+            bestTrack = chain;
           }
         }
       }
 
       progressFill.style.width = '100%';
 
-      if (bestWindow) {
-        startTime = bestWindow.releaseTime;
-        endTime = bestWindow.catchTime;
+      if (bestTrack && bestTrack.length >= 3) {
+        const firstPt = bestTrack[0];
+        const lastPt = bestTrack[bestTrack.length - 1];
+
+        startTime = firstPt.t;
+        endTime = lastPt.t;
         updateTimeDisplays();
         const res = recalculate();
 
-        // 畫面自動跳轉定格在進壘瞬間，方便檢視與標記好壞球
-        await seekVideoAsync(endTime);
+        // 定格在進壘畫面並畫出 AI 追蹤軌跡
+        await seekAndRenderFrame(endTime);
         updateScrubberUI();
+        drawDetectedTrajectory(bestTrack);
 
-        // 若為牛棚模式，自動將進壘落點標記在偵測到的球心位置
         if (currentMode === 'bullpen') {
           const containerRect = videoContainer.getBoundingClientRect();
           autoPlaceHitMarker(
-            bestWindow.endNormX * containerRect.width,
-            bestWindow.endNormY * containerRect.height
+            lastPt.x * containerRect.width,
+            lastPt.y * containerRect.height
           );
         }
 
         statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `✅ <b>AI 軌跡鎖定成功</b>（連續追蹤 ${bestWindow.framesMatched} 個飛行採樣點）：` +
-          `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>。` +
-          (res ? `估算初速 <b>${res.releaseKmh} km/h</b>（若差 1～2 格可用下方按鍵微調）。` : '');
+          `✅ <b>AI 軌跡鎖定成功</b>（串接 ${bestTrack.length} 個飛行點，畫面綠線即為追蹤路徑）：<br/>` +
+          `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
+          (res ? `｜估算初速 <b>${res.releaseKmh} km/h</b>（若差 1～2 格可用下方按鍵微調）` : '');
       } else {
         statusPill.classList.remove('hidden');
         statusPill.innerHTML =
-          `⚠️ <b>AI 未能清晰鎖定整段球路</b>（可能因背景反光或球體過小），請使用下方「-1 格 / +1 格」手動標記放球與進壘幀。`;
+          `⚠️ <b>未能自動串接完整球路</b>（已成功解碼 ${validFrameCount} 幀，可能因球速過快殘影或背景過亮）。<br/>` +
+          `請直接滑動下方時間軸，搭配「⏮ -1 格 / +1 格」手動定格放球與進壘瞬間！`;
       }
     } catch (err) {
       alert('AI 掃描過程發生異常：' + err.message);
@@ -1058,6 +1171,39 @@
       btnAi.disabled = false;
       scanOverlay.classList.add('hidden');
     }
+  }
+
+  // 在影片畫面上繪製 AI 抓到的球路軌跡（方便使用者一眼驗證）
+  function drawDetectedTrajectory(trackPoints) {
+    const rect = videoContainer.getBoundingClientRect();
+    trajCanvas.width = rect.width;
+    trajCanvas.height = rect.height;
+    const ctx = trajCanvas.getContext('2d');
+    ctx.clearRect(0, 0, trajCanvas.width, trajCanvas.height);
+
+    if (trackPoints.length < 2) return;
+
+    ctx.beginPath();
+    trackPoints.forEach((pt, i) => {
+      const px = pt.x * trajCanvas.width;
+      const py = pt.y * trajCanvas.height;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    trackPoints.forEach((pt, i) => {
+      const px = pt.x * trajCanvas.width;
+      const py = pt.y * trajCanvas.height;
+      ctx.beginPath();
+      ctx.arc(px, py, i === 0 || i === trackPoints.length - 1 ? 5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = i === 0 ? '#3b82f6' : (i === trackPoints.length - 1 ? '#ef4444' : '#10b981');
+      ctx.fill();
+    });
   }
 
   // 共用進壘紅點標記與好壞球判定函式
@@ -1119,6 +1265,7 @@
   function togglePlay() {
     if (!video.src || isAiScanning) return;
     if (video.paused) {
+      clearTrajectoryOverlay();
       video.playbackRate = playbackRate;
       video.play();
       document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
@@ -1173,7 +1320,6 @@
     document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
   }
 
-  // 一鍵套用建議幀率（防呆修正）
   function applyRecommendedFps() {
     document.getElementById('fpsSelect').value = recommendedFpsTarget;
     recalculate();
@@ -1228,7 +1374,6 @@
     document.getElementById('avgSpeedDisplay').textContent = `${avgKmh.toFixed(1)} km/h`;
     document.getElementById('flightTimeDisplay').textContent = `${realFlightSeconds.toFixed(3)} s (${frameCount} 格)`;
 
-    // 防呆偵測邏輯
     if (releaseKmh > 200) {
       hasAbnormalSpeed = true;
       heroBox.classList.add('warn-state');
