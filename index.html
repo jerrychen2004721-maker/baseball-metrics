@@ -308,7 +308,7 @@
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 AI 已與底部「⏮ -1 格 / +1 格」統一幀格基準；若差 1 格，點「跳至放球幀」微調即可。
+    💡 AI 已與底部「⏮ -1 格 / +1 格」統一幀格基準；若差 1 格，點「檢視放球幀」微調即可。
   </div>
 </div>
 
@@ -524,20 +524,18 @@
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
   document.getElementById('videoInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
 
-  // 取得與手動按鈕完全一致的「單格影片秒數」
   function getStepSeconds() {
     const { fps, timelineMode } = getFpsConfig();
     return timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
   }
 
-  // 將任意時間點精準吸附（Snap）到手動單格步進的網格上，消除 AI 與手動的格數誤差
   function snapToFrameGrid(rawTime) {
     const step = getStepSeconds();
     const frameIndex = Math.round(rawTime / step);
     return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
   }
 
-  async function extractAudioImpactTime(file) {
+  async function extractAudioImpactTime(file, minVideoFlightSec) {
     if (!file) return null;
     try {
       const arrayBuf = await file.arrayBuffer();
@@ -552,8 +550,10 @@
       let maxEnergy = 0;
       let peakTime = null;
 
-      const startSample = Math.floor(sampleRate * 0.15);
-      const endSample = Math.max(startSample, channelData.length - Math.floor(sampleRate * 0.15));
+      // 略過開頭至少「最小合理飛行時間」與末端 0.1s 雜音，避免把開頭按鍵聲誤當成進壘聲導致放球時間變 0
+      const minStartSec = Math.max(0.15, minVideoFlightSec);
+      const startSample = Math.floor(sampleRate * minStartSec);
+      const endSample = Math.max(startSample, channelData.length - Math.floor(sampleRate * 0.1));
 
       for (let i = startSample; i < endSample; i += winSize) {
         let sumSq = 0;
@@ -599,18 +599,28 @@
     });
   }
 
-  // 輔助跳轉按鈕（供微調驗證用）
-  async function jumpToMarkedFrame(which) {
-    const t = which === 'start' ? startTime : endTime;
-    if (t === null) return;
+  // 修復版：點擊「檢視放球幀 / 進壘幀」時阻止事件冒泡，並強制刷新時間軸顯示
+  async function jumpToMarkedFrame(which, ev) {
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    const target = which === 'start' ? startTime : endTime;
+    if (target === null || target === undefined || !video.src) return;
+
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    await seekAndRenderFrame(t);
-    updateScrubberUI();
+    await seekAndRenderFrame(target);
+
+    // 手動強制同步拉桿與秒數文字，避免某些手機瀏覽器未觸發 timeupdate
+    if (video.duration) {
+      videoScrubber.value = Math.round((video.currentTime / video.duration) * 1000);
+      document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
+    }
   }
 
   // =========================================================================
-  // 🤖 雙階段逐格對齊 AI 判別引擎（粗掃定位區間 → 單格無跳格精掃 → 物理延遲補償）
+  // 🤖 雙階段逐格對齊 AI 判別引擎（修正短影片負數截斷成 0 秒的 Bug）
   // =========================================================================
   async function runHybridAiDetect() {
     if (!video.src || !video.duration) {
@@ -634,13 +644,17 @@
 
     try {
       const { fps, timelineMode } = getFpsConfig();
-      const step = getStepSeconds(); // 與手動 -1/+1 格完全相同的單格秒數
+      const step = getStepSeconds();
       const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
-      const minRealFlight = currentMode === 'net' ? 0.045 : 0.28;
-      const maxRealFlight = currentMode === 'net' ? 0.28 : 0.95;
 
-      // 1. 先解析音訊撞擊波峰
-      const audioImpactT = await extractAudioImpactTime(currentVideoFile);
+      // 根據影片總長度動態限制最大合理飛行時間（避免短影片減法變負數而被截斷成 0s）
+      const minRealFlight = currentMode === 'net' ? 0.045 : 0.28;
+      const rawMaxRealFlight = currentMode === 'net' ? 0.28 : 0.95;
+      const maxVideoFlight = Math.min(rawMaxRealFlight * slowMoFactor, video.duration * 0.85);
+      const minVideoFlight = Math.min(minRealFlight * slowMoFactor, maxVideoFlight * 0.6);
+
+      // 1. 解析音訊撞擊波峰（排除開頭過早的雜音）
+      const audioImpactT = await extractAudioImpactTime(currentVideoFile, minVideoFlight);
       progressFill.style.width = '20%';
 
       try {
@@ -658,7 +672,6 @@
       canvas.height = procH;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-      // 輔助函式：計算某個時間點的局部白色運動殘影強度
       let prevGray = null;
       async function measureMotionAt(t) {
         await seekAndRenderFrame(t);
@@ -684,34 +697,33 @@
         return peakDiff;
       }
 
-      // 2. 第一階段：快速定位感興趣時間視窗（若無音訊則先粗掃找出動態高峰區）
-      let windowStart = 0;
+      // 2. 第一階段：定位搜尋視窗（保留至少 1 格緩衝，避免貼死在 0.000s）
+      let windowStart = step;
       let windowEnd = video.duration;
 
-      if (audioImpactT !== null) {
-        windowEnd = Math.min(video.duration, audioImpactT + step * 3);
-        windowStart = Math.max(0, audioImpactT - maxRealFlight * slowMoFactor - step * 6);
+      if (audioImpactT !== null && audioImpactT > minVideoFlight) {
+        windowEnd = Math.min(video.duration, audioImpactT + step * 2);
+        windowStart = Math.max(step, audioImpactT - maxVideoFlight - step * 4);
       } else if (video.duration > 3.5) {
-        // 長影片先用 4 格步長粗略定位球飛行的區段，再做單格精掃（避免跳格誤差）
         const coarseStep = step * 4;
         let maxBurst = 0, burstCenterT = video.duration / 2;
-        for (let t = 0; t <= video.duration; t += coarseStep) {
+        for (let t = step; t <= video.duration; t += coarseStep) {
           const m = await measureMotionAt(t);
           if (m > maxBurst) {
             maxBurst = m;
             burstCenterT = t;
           }
         }
-        windowStart = Math.max(0, burstCenterT - maxRealFlight * slowMoFactor);
-        windowEnd = Math.min(video.duration, burstCenterT + maxRealFlight * slowMoFactor);
+        windowStart = Math.max(step, burstCenterT - maxVideoFlight);
+        windowEnd = Math.min(video.duration, burstCenterT + maxVideoFlight);
       }
 
       progressFill.style.width = '40%';
 
-      // 3. 第二階段：在目標視窗內執行「嚴格單格無跳格精細掃描（Exact 1-Frame Step）」
+      // 3. 第二階段：單格無跳格精細掃描
       prevGray = null;
       const exactFrames = [];
-      const startGrid = snapToFrameGrid(windowStart);
+      const startGrid = Math.max(step, snapToFrameGrid(windowStart));
       const totalSteps = Math.max(1, Math.ceil((windowEnd - startGrid) / step));
 
       for (let i = 0; i <= totalSteps; i++) {
@@ -725,57 +737,52 @@
         progressFill.style.width = `${Math.min(96, pct)}%`;
       }
 
-      // 4. 第三階段：精準鎖定起終點並進行「物理延遲補償（對齊肉眼視覺標準）」
+      // 4. 第三階段：鎖定起終點（確保不會變成 0.000s）
       let rawStart = null;
       let rawEnd = null;
       let methodNote = '';
 
-      if (audioImpactT !== null && exactFrames.length >= 4) {
-        // 聲音波峰比球剛碰手套邊緣晚約 1 格，往回補償 1 格對齊視覺進壘幀
+      if (audioImpactT !== null && audioImpactT > minVideoFlight && exactFrames.length >= 3) {
         rawEnd = snapToFrameGrid(audioImpactT - step);
 
-        const targetMinT = rawEnd - maxRealFlight * slowMoFactor;
-        const targetMaxT = rawEnd - minRealFlight * slowMoFactor;
+        const targetMinT = Math.max(step, rawEnd - maxVideoFlight);
+        const targetMaxT = Math.max(step, rawEnd - minVideoFlight);
 
-        // 尋找在合理飛行視窗內「第一個出現明顯球體高速殘影」的幀（即放球瞬間）
         let foundRelease = null;
         for (const f of exactFrames) {
           if (f.t >= targetMinT && f.t <= targetMaxT && f.energy > 22) {
             foundRelease = f.t;
-            break; // 取第一個突破門檻的幀，而不是取最大能量幀（最大能量通常是飛行中段）
+            break;
           }
         }
-        // 殘影通常在脫手後第 1 格才明顯，往前補回 1 格對齊指尖放球瞬間
+        const fallbackStart = rawEnd - ((minVideoFlight + maxVideoFlight) / 2);
         rawStart = foundRelease !== null
-          ? snapToFrameGrid(foundRelease - step)
-          : snapToFrameGrid(rawEnd - ((minRealFlight + maxRealFlight) / 2) * slowMoFactor);
+          ? Math.max(step, snapToFrameGrid(foundRelease - step))
+          : Math.max(step, snapToFrameGrid(fallbackStart));
 
-        methodNote = '音訊波峰 + 逐格殘影起始偵測';
+        methodNote = '音訊波峰 + 逐格殘影偵測';
       } else {
-        // 純視覺模式：找出「連續高殘影能量區間」的首尾幀
         let bestWin = null;
         let bestScore = 0;
-        const minDur = minRealFlight * slowMoFactor;
-        const maxDur = maxRealFlight * slowMoFactor;
 
         for (let i = 0; i < exactFrames.length; i++) {
           if (exactFrames[i].energy < 22) continue;
           let sumE = 0;
           for (let j = i + 1; j < exactFrames.length; j++) {
             const dur = exactFrames[j].t - exactFrames[i].t;
-            if (dur > maxDur) break;
-            if (exactFrames[j].energy < 14 && dur >= minDur) break; // 球進手套後殘影消失，立即結束
+            if (dur > maxVideoFlight) break;
+            if (exactFrames[j].energy < 14 && dur >= minVideoFlight) break;
             sumE += exactFrames[j].energy;
-            if (dur >= minDur && sumE > bestScore) {
+            if (dur >= minVideoFlight && sumE > bestScore) {
               bestScore = sumE;
               bestWin = { start: exactFrames[i].t, end: exactFrames[j].t };
             }
           }
         }
         if (bestWin) {
-          rawStart = snapToFrameGrid(bestWin.start - step);
+          rawStart = Math.max(step, snapToFrameGrid(bestWin.start - step));
           rawEnd = snapToFrameGrid(bestWin.end);
-          methodNote = '逐格無跳格殘影波段偵測';
+          methodNote = '逐格殘影波段偵測';
         }
       }
 
@@ -787,8 +794,7 @@
         updateTimeDisplays();
         const res = recalculate();
 
-        await seekAndRenderFrame(endTime);
-        updateScrubberUI();
+        await jumpToMarkedFrame('end');
 
         statusPill.classList.remove('hidden');
         statusPill.innerHTML =
@@ -796,8 +802,8 @@
           `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
           (res ? `｜初速 <b>${res.releaseKmh} km/h</b>` : '') +
           `<div style="margin-top:6px; display:flex; gap:6px;">` +
-          `<button type="button" class="btn btn-sm" style="flex:1; min-height:30px;" onclick="jumpToMarkedFrame('start')">🔍 檢視放球幀</button>` +
-          `<button type="button" class="btn btn-sm" style="flex:1; min-height:30px;" onclick="jumpToMarkedFrame('end')">🔍 檢視進壘幀</button>` +
+          `<button type="button" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('start', event)">🔍 檢視放球幀 (${startTime.toFixed(2)}s)</button>` +
+          `<button type="button" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('end', event)">🔍 檢視進壘幀 (${endTime.toFixed(2)}s)</button>` +
           `</div>`;
       } else {
         statusPill.classList.remove('hidden');
