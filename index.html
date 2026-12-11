@@ -156,6 +156,44 @@
       line-height: 1.35;
     }
 
+    /* Speed Guard Alert Box */
+    .speed-guard-alert {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1.5px solid var(--danger);
+      border-radius: 11px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      color: #fecaca;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      animation: shakeWarn 0.35s ease;
+    }
+    .speed-guard-alert strong {
+      color: #fff;
+      display: block;
+      font-size: 0.88rem;
+      margin-bottom: 4px;
+    }
+    .guard-fix-btn {
+      margin-top: 8px;
+      width: 100%;
+      min-height: 38px;
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .guard-fix-btn:active { transform: scale(0.98); }
+
+    @keyframes shakeWarn {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
     /* Video & Overlay Container */
     .video-wrapper {
       position: relative;
@@ -286,8 +324,14 @@
       padding: 12px;
       text-align: center;
       margin-bottom: 12px;
+      transition: 0.2s;
+    }
+    .speed-hero.warn-state {
+      background: linear-gradient(135deg, #1f1116 0%, #2d1216 100%);
+      border-color: var(--danger);
     }
     .speed-label { font-size: 0.78rem; color: var(--accent); font-weight: 700; }
+    .speed-hero.warn-state .speed-label { color: #fca5a5; }
     .speed-main { font-size: 2.6rem; font-weight: 900; line-height: 1.1; margin: 4px 0; color: #fff; font-variant-numeric: tabular-nums; }
     .speed-main span { font-size: 1rem; color: var(--muted); font-weight: 600; }
     .speed-sub-grid {
@@ -489,9 +533,9 @@
   </div>
 </div>
 
-<!-- 2. 即時測速結果與儲存（緊接影片下方，低頭即見） -->
+<!-- 2. 即時測速結果與防呆提醒 -->
 <div class="card">
-  <div class="speed-hero">
+  <div class="speed-hero" id="speedHeroBox">
     <div class="speed-label" id="heroSpeedLabel">估算出手初速（對齊測速槍標準）</div>
     <div class="speed-main" id="releaseSpeedDisplay">--.- <span>km/h</span></div>
     <div style="font-size:0.82rem; color:#94a3b8;" id="releaseMphDisplay">--.- mph</div>
@@ -506,6 +550,15 @@
         <div class="sub-stat-val" id="flightTimeDisplay">-.--- s (0 格)</div>
       </div>
     </div>
+  </div>
+
+  <!-- 異常球速防呆警告框 -->
+  <div class="speed-guard-alert hidden" id="speedGuardAlert">
+    <strong id="guardTitle">⚠️ 偵測到球速超過 200 km/h，幀率可能設錯！</strong>
+    <span id="guardDesc">若這支影片是一般錄影（非慢動作），請切換為 60fps 一般流暢模式：</span>
+    <button type="button" class="guard-fix-btn" id="guardFixBtn" onclick="applyRecommendedFps()">
+      🔄 一鍵切換為 60fps 一般錄影
+    </button>
   </div>
 
   <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">選擇球種：</div>
@@ -629,6 +682,8 @@
   let selectedPitchType = '四縫線直球';
   let selectedPitchColor = '#ef4444';
   let lastClickNormalized = null;
+  let recommendedFpsTarget = '60|real';
+  let hasAbnormalSpeed = false;
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
   const video = document.getElementById('videoPlayer');
@@ -785,7 +840,13 @@
     document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
   }
 
-  // 物理距離與球速計算
+  // 一鍵套用建議幀率（防呆修正）
+  function applyRecommendedFps() {
+    document.getElementById('fpsSelect').value = recommendedFpsTarget;
+    recalculate();
+  }
+
+  // 物理距離與球速計算 + 異常球速防呆偵測
   function getEffectiveDistance() {
     if (currentMode === 'net') return 3.0;
     const heightCm = parseFloat(document.getElementById('pitcherHeight').value) || 178;
@@ -803,12 +864,17 @@
     }
     const dist = getEffectiveDistance();
     const { fps, timelineMode } = getFpsConfig();
+    const alertBox = document.getElementById('speedGuardAlert');
+    const heroBox = document.getElementById('speedHeroBox');
 
     if (startTime === null || endTime === null || endTime <= startTime) {
       document.getElementById('releaseSpeedDisplay').innerHTML = `--.- <span>km/h</span>`;
       document.getElementById('releaseMphDisplay').textContent = `--.- mph`;
       document.getElementById('avgSpeedDisplay').textContent = `--.- km/h`;
       document.getElementById('flightTimeDisplay').textContent = `-.--- s (0 格)`;
+      alertBox.classList.add('hidden');
+      heroBox.classList.remove('warn-state');
+      hasAbnormalSpeed = false;
       return null;
     }
 
@@ -828,6 +894,40 @@
     document.getElementById('releaseMphDisplay').textContent = `${releaseMph.toFixed(1)} mph`;
     document.getElementById('avgSpeedDisplay').textContent = `${avgKmh.toFixed(1)} km/h`;
     document.getElementById('flightTimeDisplay').textContent = `${realFlightSeconds.toFixed(3)} s (${frameCount} 格)`;
+
+    // 防呆偵測邏輯
+    if (releaseKmh > 200) {
+      hasAbnormalSpeed = true;
+      heroBox.classList.add('warn-state');
+      alertBox.classList.remove('hidden');
+
+      if (timelineMode === 'stretched') {
+        recommendedFpsTarget = '60|real';
+        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，幀率可能設錯！';
+        document.getElementById('guardDesc').textContent =
+          '目前設定為「慢動作拉長」，若這支影片是一般手機錄影（非慢動作），請切換為一般錄影模式：';
+        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 60fps 一般錄影';
+      } else {
+        recommendedFpsTarget = '60|real';
+        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認放球與進壘幀！';
+        document.getElementById('guardDesc').textContent =
+          '兩幀時間間隔過短（僅 ' + realFlightSeconds.toFixed(3) + ' 秒），請檢查是否誤標了同一瞬間，或確認距離模式是否正確。';
+        document.getElementById('guardFixBtn').textContent = '🔄 重設為 60fps 一般錄影';
+      }
+    } else if (releaseKmh < 35 && timelineMode === 'real') {
+      hasAbnormalSpeed = true;
+      heroBox.classList.add('warn-state');
+      alertBox.classList.remove('hidden');
+      recommendedFpsTarget = '240|stretched';
+      document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速偏低（低於 35 km/h）！';
+      document.getElementById('guardDesc').textContent =
+        '若這支影片是用手機「慢動作」拍攝的，請切換為 240fps 慢動作模式以還原真實球速：';
+      document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 240fps 慢動作模式';
+    } else {
+      hasAbnormalSpeed = false;
+      heroBox.classList.remove('warn-state');
+      alertBox.classList.add('hidden');
+    }
 
     return {
       releaseKmh: Number(releaseKmh.toFixed(1)),
@@ -926,6 +1026,11 @@
     const calc = recalculate();
     if (!calc) {
       return alert('請先用下方按鍵標記「放球幀」與「進壘幀」（進壘時間必須大於放球時間）！');
+    }
+
+    if (hasAbnormalSpeed) {
+      const proceed = confirm(`目前計算球速為 ${calc.releaseKmh} km/h（數值異常，可能是幀率設定不符）。確定仍要儲存這筆數據嗎？`);
+      if (!proceed) return;
     }
 
     const record = {
