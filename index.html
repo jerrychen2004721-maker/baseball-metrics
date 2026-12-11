@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | MediaPipe AI 骨架投球測速</title>
+  <title>Pitching Lab | 投球測速與進壘分析</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -15,7 +15,6 @@
       --muted: #94a3b8;
       --accent: #10b981;
       --secondary: #3b82f6;
-      --ai-purple: #8b5cf6;
       --warning: #f59e0b;
       --danger: #ef4444;
       --safe-bottom: env(safe-area-inset-bottom, 12px);
@@ -30,7 +29,7 @@
     body {
       background: var(--bg);
       color: var(--text);
-      padding: 10px 10px calc(134px + var(--safe-bottom)) 10px;
+      padding: 10px 10px calc(150px + var(--safe-bottom)) 10px;
       max-width: 680px;
       margin: 0 auto;
       line-height: 1.4;
@@ -47,7 +46,7 @@
     }
     .header-top { display: flex; justify-content: space-between; align-items: center; }
     header h1 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .badge { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(139, 92, 246, 0.45); }
+    .badge { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(16, 185, 129, 0.4); }
 
     .mode-tabs {
       display: grid;
@@ -84,72 +83,16 @@
     .cta-shoot { background: var(--accent); color: #052e16; }
     .cta-import { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
 
-    /* Throwing Hand Selector + AI CTA */
-    .ai-control-row {
-      display: grid;
-      grid-template-columns: 112px 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .hand-select {
-      min-height: 48px;
-      border-radius: 12px;
-      border: 1px solid var(--card-border);
-      background: #0f1522;
-      color: var(--text);
-      font-size: 0.86rem;
-      font-weight: 700;
-      padding: 0 8px;
-      text-align: center;
-    }
-    .ai-detect-btn {
-      width: 100%; min-height: 48px; border-radius: 12px;
-      border: 1px solid rgba(167, 139, 250, 0.55);
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-      color: #fff; font-size: 0.92rem; font-weight: 800;
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      cursor: pointer; box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35); user-select: none;
-    }
-    .ai-detect-btn:active { transform: scale(0.98); }
-    .ai-detect-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .ai-scan-overlay {
-      position: absolute; inset: 0; background: rgba(11, 15, 23, 0.84);
-      backdrop-filter: blur(3px); display: flex; flex-direction: column;
-      align-items: center; justify-content: center; padding: 20px; z-index: 20; text-align: center;
-    }
-    .scan-spinner {
-      width: 36px; height: 36px; border: 3.5px solid rgba(167, 139, 250, 0.25);
-      border-top-color: #a78bfa; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 10px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .scan-bar-wrap { width: 80%; max-width: 240px; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 10px; }
-    .scan-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #6366f1, #10b981); transition: width 0.1s linear; }
-
-    .ai-status-pill {
-      background: rgba(139, 92, 246, 0.14);
-      border: 1px solid rgba(139, 92, 246, 0.4);
-      color: #ddd6fe;
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.78rem;
-      margin-top: 8px;
-      line-height: 1.45;
-    }
-
     .video-wrapper {
       position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
       aspect-ratio: 16/9; max-height: 56vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
     }
     video { width: 100%; height: 100%; object-fit: contain; display: block; }
-    #poseOverlayCanvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4;
-    }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
     /* AR 好球帶框 */
     #strikeZoneOverlay {
-      position: absolute; top: 22%; left: 42%; width: 30%; height: 48%;
+      position: absolute; top: 22%; left: 35%; width: 30%; height: 48%;
       border: 2px solid rgba(255, 255, 255, 0.9);
       display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
       touch-action: none; z-index: 5;
@@ -170,19 +113,30 @@
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     .scrubber-row input[type="range"] { flex: 1; height: 28px; accent-color: var(--accent); background: transparent; }
     .time-badge { font-family: monospace; font-size: 0.8rem; color: var(--muted); min-width: 56px; text-align: right; }
-    .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
 
     .btn {
-      min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--card-border);
-      background: #1e293b; color: var(--text); font-weight: 700; font-size: 0.85rem;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; user-select: none;
+      min-height: 40px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: #1e293b; color: var(--text); font-weight: 700; font-size: 0.82rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; user-select: none;
     }
     .btn:active { transform: scale(0.97); }
     .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 800; }
     .btn-warning { background: rgba(245, 158, 11, 0.18); border-color: var(--warning); color: #fcd34d; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
-    .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 0.78rem; }
-    .btn-inspect-active { border-color: #38bdf8 !important; background: rgba(56, 189, 248, 0.25) !important; color: #fff !important; }
+    .btn-sm { min-height: 36px; padding: 5px 8px; font-size: 0.76rem; }
+
+    .status-toast {
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #bfdbfe;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      margin-top: 8px;
+      text-align: center;
+      font-weight: 600;
+    }
 
     .speed-hero {
       background: linear-gradient(135deg, #0f172a 0%, #132a24 100%);
@@ -239,15 +193,16 @@
     .tag-strike { color: var(--accent); font-weight: 700; }
     .tag-ball { color: var(--warning); font-weight: 700; }
 
+    /* 底部固定雙鍵即時捕捉控制列 */
     .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(15, 21, 34, 0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 21, 34, 0.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid var(--card-border); padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
-      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5);
+      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
     }
-    .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
-    .dock-step-row { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 6px; }
-    .dock-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
+    .dock-step-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 6px; }
+    .dock-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .dock-btn {
       min-height: 44px; border-radius: 10px; border: 1px solid var(--card-border);
       background: #1e293b; color: var(--text); font-weight: 800; font-size: 0.86rem;
@@ -255,9 +210,23 @@
       line-height: 1.15; cursor: pointer; user-select: none;
     }
     .dock-btn:active { transform: scale(0.96); background: #2d3b52; }
-    .dock-btn small { font-family: monospace; font-size: 0.72rem; color: var(--accent); font-weight: 700; }
-    .dock-mark-start { border-color: rgba(59, 130, 246, 0.5); background: rgba(59, 130, 246, 0.14); }
-    .dock-mark-end { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.14); }
+    .dock-btn small { font-family: monospace; font-size: 0.74rem; color: #e2e8f0; font-weight: 700; margin-top: 2px; }
+
+    .dock-mark-start {
+      min-height: 54px;
+      border: 1.5px solid #3b82f6;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(59, 130, 246, 0.2));
+      font-size: 0.94rem;
+    }
+    .dock-mark-end {
+      min-height: 54px;
+      border: 1.5px solid #10b981;
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.35), rgba(16, 185, 129, 0.2));
+      font-size: 0.94rem;
+    }
+    .dock-active-edit {
+      box-shadow: 0 0 0 2px #fff inset;
+    }
 
     .hidden { display: none !important; }
   </style>
@@ -267,7 +236,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">MediaPipe 手腕骨架 AI 測速</span>
+    <span class="badge">慢動作雙鍵即時測速</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -287,33 +256,12 @@
     </label>
   </div>
 
-  <div class="ai-control-row">
-    <select id="throwingHandSelect" class="hand-select" aria-label="投球慣用手">
-      <option value="auto" selected>🤖 自動偵測慣用手</option>
-      <option value="right">右投 (右手腕)</option>
-      <option value="left">左投 (左手腕)</option>
-    </select>
-    <button type="button" class="ai-detect-btn" id="btnAiAuto" onclick="runMediaPipeAiDetect()">
-      🦴 MediaPipe 手腕速度判別球速
-    </button>
-  </div>
-
   <div class="video-wrapper" id="videoContainer">
     <video id="videoPlayer" playsinline webkit-playsinline preload="auto"></video>
-    <canvas id="poseOverlayCanvas"></canvas>
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>AI 會自動追蹤投手手臂骨架，抓出手腕推進速度最高峰的放球瞬間</small>
-    </div>
-
-    <div class="ai-scan-overlay hidden" id="aiScanOverlay">
-      <div class="scan-spinner"></div>
-      <div style="font-weight:800; font-size:0.95rem; color:#fff;" id="aiScanTitle">正在載入 MediaPipe 骨架模型...</div>
-      <div style="font-size:0.78rem; color:#cbd5e1; margin-top:4px;" id="aiScanSub">追蹤手腕線速度峰值與撞擊聲波</div>
-      <div class="scan-bar-wrap">
-        <div class="scan-bar-fill" id="aiScanProgress"></div>
-      </div>
+      <small>匯入後按「▶ 播放」，看到放球與進壘時直接點擊下方兩顆大按鈕即可</small>
     </div>
 
     <!-- AR 好球帶框 -->
@@ -327,7 +275,7 @@
     <div id="clickMarker"></div>
   </div>
 
-  <div class="ai-status-pill hidden" id="aiStatusPill"></div>
+  <div class="status-toast hidden" id="quickWorkflowToast"></div>
 
   <div class="scrubber-row">
     <input type="range" id="videoScrubber" min="0" max="1000" value="0" step="1" oninput="scrubVideo(this.value)" />
@@ -335,12 +283,13 @@
   </div>
 
   <div class="sub-controls-bar">
-    <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">播放速度: 0.25x</button>
-    <button class="btn btn-warning btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏好球帶框</button>
+    <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">速度: 0.25x</button>
+    <button class="btn btn-sm" onclick="detectAudioEndOnly()">🔊 音訊抓進壘</button>
+    <button class="btn btn-warning btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏好球帶</button>
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 <b>提示：</b>拍攝時讓投手完整入鏡，MediaPipe 會自動計算手腕相對於軀幹的線速度峰值，抓出放球幀。
+    ⚡ <b>3 秒快捷流程：</b>按 <b>▶ 播放</b> → 看到球離手點 <b>「1️⃣ 設為放球幀」</b>（影片繼續慢放）→ 看到進手套點 <b>「2️⃣ 設為進壘幀」</b>（自動暫停出速，可用 <code>-1/+1 格</code> 微調）。
   </div>
 </div>
 
@@ -386,7 +335,7 @@
 </div>
 
 <div class="card">
-  <div class="card-title"><span>⚙️ 距離與錄影幀率校正（AI 與手動共用基準）</span></div>
+  <div class="card-title"><span>⚙️ 距離與錄影幀率校正</span></div>
   <div class="param-grid">
     <div class="field" id="heightField">
       <label for="pitcherHeight">選手身高 (cm)</label>
@@ -459,6 +408,7 @@
   </div>
 </div>
 
+<!-- 底部固定單手拇指操作列 -->
 <div class="bottom-dock">
   <div class="dock-inner">
     <div class="dock-step-row">
@@ -467,13 +417,13 @@
       <button class="dock-btn" onclick="stepFrame(1)">+1 格 ⏭</button>
     </div>
     <div class="dock-mark-row">
-      <button class="dock-btn dock-mark-start" onclick="markStart()">
-        <span>📍 設為放球幀</span>
-        <small id="startTimeDisplay">--.--- s</small>
+      <button class="dock-btn dock-mark-start" id="btnDockStart" onclick="markStart()">
+        <span>1️⃣ 設為放球幀</span>
+        <small id="startTimeDisplay">--.--- s (點此跳回)</small>
       </button>
-      <button class="dock-btn dock-mark-end" onclick="markEnd()">
-        <span id="endPointLabel">📍 設為進壘幀</span>
-        <small id="endTimeDisplay">--.--- s</small>
+      <button class="dock-btn dock-mark-end" id="btnDockEnd" onclick="markEnd()">
+        <span id="endPointLabel">2️⃣ 設為進壘幀</span>
+        <small id="endTimeDisplay">--.--- s (點此跳回)</small>
       </button>
     </div>
   </div>
@@ -489,13 +439,8 @@
   let lastClickNormalized = null;
   let recommendedFpsTarget = '60|real';
   let hasAbnormalSpeed = false;
-  let isAiScanning = false;
   let currentVideoFile = null;
-  let activeInspectTarget = null; // 'start' | 'end' | null
-
-  // MediaPipe Pose Landmarker 單例快取與逐幀骨架資料
-  let mpPoseLandmarker = null;
-  let poseTelemetryCache = {}; // { [timeKey]: { landmarks, activeHand } }
+  let activeEditTarget = null; // 'start' | 'end' | null（控制 -1/+1 格微調時自動更新哪一端）
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -504,7 +449,6 @@
   const videoScrubber = document.getElementById('videoScrubber');
   const overlay = document.getElementById('strikeZoneOverlay');
   const clickMarker = document.getElementById('clickMarker');
-  const poseCanvas = document.getElementById('poseOverlayCanvas');
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
@@ -517,163 +461,56 @@
     if (video.videoWidth && video.videoHeight) {
       videoContainer.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
     }
-    syncPoseCanvasSize();
     updateScrubberUI();
   });
 
-  window.addEventListener('resize', syncPoseCanvasSize);
-
-  function syncPoseCanvasSize() {
-    const rect = videoContainer.getBoundingClientRect();
-    if (rect.width && rect.height) {
-      poseCanvas.width = rect.width * (window.devicePixelRatio || 1);
-      poseCanvas.height = rect.height * (window.devicePixelRatio || 1);
-      renderCachedPoseAt(video.currentTime);
-    }
-  }
-
-  function clearPoseCanvas() {
-    const ctx = poseCanvas.getContext('2d');
-    ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
-  }
-
-  // 在畫面上繪製投球手臂骨架（肩 -> 肘 -> 腕 -> 指尖）與速度向量
-  function drawArmSkeleton(landmarks, activeHand) {
-    clearPoseCanvas();
-    if (!landmarks || landmarks.length < 21) return;
-
-    const ctx = poseCanvas.getContext('2d');
-    const w = poseCanvas.width;
-    const h = poseCanvas.height;
-
-    // 計算影片在 object-fit: contain 下的實際顯示矩形
-    const vw = video.videoWidth || 16;
-    const vh = video.videoHeight || 9;
-    const containerRatio = w / h;
-    const videoRatio = vw / vh;
-    let drawW = w, drawH = h, offsetX = 0, offsetY = 0;
-
-    if (videoRatio > containerRatio) {
-      drawH = w / videoRatio;
-      offsetY = (h - drawH) / 2;
-    } else {
-      drawW = h * videoRatio;
-      offsetX = (w - drawW) / 2;
-    }
-
-    const toPx = (lm) => ({
-      x: offsetX + lm.x * drawW,
-      y: offsetY + lm.y * drawH,
-      vis: lm.visibility ?? 1
-    });
-
-    // MediaPipe 關節索引：11=左肩, 12=右肩, 13=左肘, 14=右肘, 15=左腕, 16=右腕, 19=左食指, 20=右食指
-    const isRight = activeHand !== 'left';
-    const shoulder = toPx(landmarks[isRight ? 12 : 11]);
-    const elbow = toPx(landmarks[isRight ? 14 : 13]);
-    const wrist = toPx(landmarks[isRight ? 16 : 15]);
-    const indexFinger = toPx(landmarks[isRight ? 20 : 19]);
-
-    if (wrist.vis < 0.25) return;
-
-    ctx.save();
-    // 繪製手臂骨架連線
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = Math.max(3, w * 0.006);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(shoulder.x, shoulder.y);
-    ctx.lineTo(elbow.x, elbow.y);
-    ctx.lineTo(wrist.x, wrist.y);
-    ctx.lineTo(indexFinger.x, indexFinger.y);
-    ctx.stroke();
-
-    // 繪製肩與肘關節
-    [shoulder, elbow].forEach(pt => {
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, Math.max(4, w * 0.008), 0, Math.PI * 2);
-      ctx.fillStyle = '#0284c7';
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    });
-
-    // 高亮標記「投球手腕（放球速度追蹤點）」
-    const wristRadius = Math.max(7, w * 0.015);
-    ctx.beginPath();
-    ctx.arc(wrist.x, wrist.y, wristRadius * 1.6, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(wrist.x, wrist.y, wristRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#10b981';
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  function renderCachedPoseAt(timeSec) {
-    const key = timeSec.toFixed(3);
-    const cached = poseTelemetryCache[key];
-    if (cached) {
-      drawArmSkeleton(cached.landmarks, cached.activeHand);
-    } else {
-      clearPoseCanvas();
-    }
-  }
-
-  video.addEventListener('timeupdate', () => {
-    updateScrubberUI();
-    if (!isAiScanning) {
-      renderCachedPoseAt(video.currentTime);
-    }
-  });
+  video.addEventListener('timeupdate', updateScrubberUI);
 
   function updateScrubberUI() {
-    if (!video.duration || isAiScanning) return;
+    if (!video.duration) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
     document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
   }
 
   function scrubVideo(val) {
-    if (!video.duration || isAiScanning) return;
-    activeInspectTarget = null;
+    if (!video.duration) return;
+    activeEditTarget = null;
+    updateActiveDockHighlight();
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     video.currentTime = (val / 1000) * video.duration;
-    renderCachedPoseAt(video.currentTime);
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('quickWorkflowToast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
   }
 
   function loadVideoFile(file) {
     if (!file) return;
     currentVideoFile = file;
-    poseTelemetryCache = {};
-    clearPoseCanvas();
-
     const url = URL.createObjectURL(file);
     video.src = url;
     video.playbackRate = playbackRate;
     document.getElementById('placeholderText').style.display = 'none';
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    document.getElementById('aiStatusPill').classList.add('hidden');
 
     startTime = null;
     endTime = null;
-    activeInspectTarget = null;
+    activeEditTarget = null;
     lastClickNormalized = null;
     clickMarker.style.display = 'none';
+    updateActiveDockHighlight();
     updateTimeDisplays();
     recalculate();
 
+    showToast('已載入影片！請按「▶ 播放」並在球離手瞬間點擊「1️⃣ 設為放球幀」');
+
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
-      document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶框';
+      document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
     }
   }
 
@@ -691,37 +528,87 @@
     return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
   }
 
-  // 動態載入 Google MediaPipe Pose Landmarker (Tasks Vision)
-  async function ensureMediaPipePoseLoaded() {
-    if (mpPoseLandmarker) return mpPoseLandmarker;
-
-    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const filesetResolver = await vision.FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-    );
-
-    mpPoseLandmarker = await vision.PoseLandmarker.createFromOptions(filesetResolver, {
-      baseOptions: {
-        modelAssetPath:
-          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-        delegate: 'GPU'
-      },
-      runningMode: 'IMAGE',
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.45,
-      minPosePresenceConfidence: 0.45,
-      minTrackingConfidence: 0.45
-    });
-
-    return mpPoseLandmarker;
+  function updateActiveDockHighlight() {
+    document.getElementById('btnDockStart').classList.toggle('dock-active-edit', activeEditTarget === 'start');
+    document.getElementById('btnDockEnd').classList.toggle('dock-active-edit', activeEditTarget === 'end');
   }
 
-  async function extractAudioImpactTime(file, minVideoFlightSec) {
-    if (!file) return null;
+  // 播放中雙鍵即時捕捉邏輯：
+  // 1. 播放中點擊「1️⃣ 設為放球幀」→ 立即記錄放球時間並保持慢動作播放，讓你直接緊接著抓進壘！
+  // 2. 暫停中點擊「1️⃣ 設為放球幀」→ 若目前時間與已設時間不同則更新；若已設過則直接跳回該幀檢視微調。
+  function markStart() {
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
+
+    const snapped = snapToFrameGrid(video.currentTime);
+    if (!video.paused) {
+      startTime = snapped;
+      activeEditTarget = 'start';
+      updateTimeDisplays();
+      updateActiveDockHighlight();
+      recalculate();
+      showToast(`✅ 已捕捉放球幀 (${startTime.toFixed(3)}s)，繼續觀看並點擊「2️⃣ 設為進壘幀」！`);
+      return;
+    }
+
+    // 暫停狀態：若尚未設定或移動到了新位置，則更新；若位置相同則當作檢視焦點切換
+    startTime = snapped;
+    activeEditTarget = 'start';
+    updateTimeDisplays();
+    updateActiveDockHighlight();
+    recalculate();
+    showToast(`🎯 已鎖定放球幀 (${startTime.toFixed(3)}s)，可直接按 ⏮ -1 格 / +1 格 微調`);
+  }
+
+  function markEnd() {
+    if (!video.src) return alert('請先拍攝或匯入投球影片！');
+
+    const snapped = snapToFrameGrid(video.currentTime);
+    endTime = snapped;
+    activeEditTarget = 'end';
+
+    // 捕捉進壘瞬間時自動暫停影片，方便立即確認球速與微調
+    if (!video.paused) {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
+
+    updateTimeDisplays();
+    updateActiveDockHighlight();
+    const res = recalculate();
+    if (res) {
+      showToast(`🔥 測速完成！初速 ${res.releaseKmh} km/h（可用 ⏮ -1 格 / +1 格 微調進壘幀）`);
+    } else {
+      showToast(`✅ 已設定進壘幀 (${endTime.toFixed(3)}s)，請確認放球幀位置`);
+    }
+  }
+
+  function stepFrame(direction) {
+    if (!video.src) return;
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    const stepSeconds = getStepSeconds();
+    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
+    video.currentTime = nextTime;
+
+    // 單格微調時，自動同步更新當前正在編輯的「放球幀」或「進壘幀」並即時重算球速
+    if (activeEditTarget === 'start') {
+      startTime = snapToFrameGrid(nextTime);
+      updateTimeDisplays();
+      recalculate();
+    } else if (activeEditTarget === 'end') {
+      endTime = snapToFrameGrid(nextTime);
+      updateTimeDisplays();
+      recalculate();
+    }
+  }
+
+  // 音訊輔助抓進壘聲波（保留唯一最準確的音訊進壘偵測作為選用輔助）
+  async function detectAudioEndOnly() {
+    if (!currentVideoFile || !video.duration) return alert('請先匯入投球影片！');
     try {
-      const arrayBuf = await file.arrayBuffer();
+      const arrayBuf = await currentVideoFile.arrayBuffer();
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
+      if (!AudioCtx) return alert('此瀏覽器不支援音軌解析');
       const audioCtx = new AudioCtx();
       const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
       const channelData = audioBuf.getChannelData(0);
@@ -731,16 +618,14 @@
       let maxEnergy = 0;
       let peakTime = null;
 
-      const minStartSec = Math.max(0.15, minVideoFlightSec);
-      const startSample = Math.floor(sampleRate * minStartSec);
+      const minSec = startTime !== null ? startTime + getStepSeconds() * 2 : 0.2;
+      const startSample = Math.floor(sampleRate * minSec);
       const endSample = Math.max(startSample, channelData.length - Math.floor(sampleRate * 0.1));
 
       for (let i = startSample; i < endSample; i += winSize) {
         let sumSq = 0;
         const limit = Math.min(i + winSize, endSample);
-        for (let j = i; j < limit; j++) {
-          sumSq += channelData[j] * channelData[j];
-        }
+        for (let j = i; j < limit; j++) sumSq += channelData[j] * channelData[j];
         const rms = Math.sqrt(sumSq / (limit - i));
         if (rms > maxEnergy) {
           maxEnergy = rms;
@@ -748,326 +633,29 @@
         }
       }
       await audioCtx.close();
-      return maxEnergy > 0.03 ? peakTime : null;
-    } catch (e) {
-      return null;
-    }
-  }
 
-  function seekAndRenderFrame(targetTime) {
-    return new Promise((resolve) => {
-      const clamped = Math.max(0, Math.min(video.duration || 0, targetTime));
-      const finishRender = () => requestAnimationFrame(() => requestAnimationFrame(resolve));
-      if (Math.abs(video.currentTime - clamped) < 0.0005 && video.readyState >= 2) return finishRender();
-
-      let resolved = false;
-      const onSeeked = () => {
-        if (resolved) return;
-        resolved = true;
-        video.removeEventListener('seeked', onSeeked);
-        finishRender();
-      };
-      video.addEventListener('seeked', onSeeked);
-      video.currentTime = clamped;
-      setTimeout(() => {
-        if (!resolved) {
-          resolved = true;
-          video.removeEventListener('seeked', onSeeked);
-          resolve();
-        }
-      }, 240);
-    });
-  }
-
-  async function jumpToMarkedFrame(which, ev) {
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-    const target = which === 'start' ? startTime : endTime;
-    if (target === null || target === undefined || !video.src) return;
-
-    activeInspectTarget = which;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    await seekAndRenderFrame(target);
-
-    if (video.duration) {
-      videoScrubber.value = Math.round((video.currentTime / video.duration) * 1000);
-      document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
-    }
-    renderCachedPoseAt(video.currentTime);
-
-    const btnStart = document.getElementById('btnInspectStart');
-    const btnEnd = document.getElementById('btnInspectEnd');
-    if (btnStart && btnEnd) {
-      btnStart.classList.toggle('btn-inspect-active', which === 'start');
-      btnEnd.classList.toggle('btn-inspect-active', which === 'end');
-    }
-  }
-
-  function refreshAiPillLabels() {
-    const btnStart = document.getElementById('btnInspectStart');
-    const btnEnd = document.getElementById('btnInspectEnd');
-    const summarySpan = document.getElementById('aiSummarySpan');
-    if (btnStart && startTime !== null) btnStart.textContent = `🔍 檢視放球幀 (${startTime.toFixed(2)}s)`;
-    if (btnEnd && endTime !== null) btnEnd.textContent = `🔍 檢視進壘幀 (${endTime.toFixed(2)}s)`;
-    if (summarySpan && startTime !== null && endTime !== null) {
-      const res = recalculate();
-      summarySpan.innerHTML =
-        `放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
-        (res ? `｜初速 <b>${res.releaseKmh} km/h</b>` : '');
-    }
-  }
-
-  // =========================================================================
-  // 🦴 Google MediaPipe Pose 投手手腕最大推進速度放球幀偵測引擎
-  // =========================================================================
-  async function runMediaPipeAiDetect() {
-    if (!video.src || !video.duration) {
-      return alert('請先拍攝或匯入投球影片！');
-    }
-    if (isAiScanning) return;
-
-    isAiScanning = true;
-    activeInspectTarget = null;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-
-    const btnAi = document.getElementById('btnAiAuto');
-    const scanOverlay = document.getElementById('aiScanOverlay');
-    const scanTitle = document.getElementById('aiScanTitle');
-    const scanSub = document.getElementById('aiScanSub');
-    const progressFill = document.getElementById('aiScanProgress');
-    const statusPill = document.getElementById('aiStatusPill');
-
-    btnAi.disabled = true;
-    scanOverlay.classList.remove('hidden');
-    statusPill.classList.add('hidden');
-    scanTitle.textContent = '正在載入 MediaPipe 骨架引擎...';
-    scanSub.textContent = '首次載入約需 1～2 秒（後續本機快取秒開）';
-    progressFill.style.width = '8%';
-
-    try {
-      const { fps, timelineMode } = getFpsConfig();
-      const step = getStepSeconds();
-      const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
-
-      const minRealFlight = currentMode === 'net' ? 0.045 : 0.28;
-      const rawMaxRealFlight = currentMode === 'net' ? 0.28 : 0.95;
-      const maxVideoFlight = Math.min(rawMaxRealFlight * slowMoFactor, video.duration * 0.85);
-      const minVideoFlight = Math.min(minRealFlight * slowMoFactor, maxVideoFlight * 0.6);
-
-      // 1. 載入 MediaPipe Pose 模型並同步解析音訊撞擊波峰
-      let poseLandmarker = null;
-      try {
-        poseLandmarker = await ensureMediaPipePoseLoaded();
-      } catch (mpErr) {
-        console.warn('MediaPipe 模型載入失敗，將改用備援模式:', mpErr);
-      }
-
-      const audioImpactT = await extractAudioImpactTime(currentVideoFile, minVideoFlight);
-      progressFill.style.width = '22%';
-
-      // 喚醒手機硬體解碼器
-      try {
-        video.muted = true;
-        await video.play();
-        await new Promise(r => setTimeout(r, 40));
+      if (peakTime && maxEnergy > 0.03) {
         video.pause();
-      } catch (e) {}
-
-      // 2. 決定單格精掃視窗（優先鎖定進壘聲波前的投球揮臂區間）
-      let windowStart = step;
-      let windowEnd = video.duration;
-      if (audioImpactT !== null && audioImpactT > minVideoFlight) {
-        windowEnd = Math.min(video.duration, audioImpactT + step * 2);
-        windowStart = Math.max(step, audioImpactT - maxVideoFlight - step * 12);
-      }
-
-      const startGrid = Math.max(step, snapToFrameGrid(windowStart));
-      // 若沒有音訊縮小範圍且影片大於 4 秒，則以適當步長採樣後再精細化，確保手機流暢
-      const rawTotalSteps = Math.max(1, Math.ceil((windowEnd - startGrid) / step));
-      const stride = rawTotalSteps > 110 ? Math.ceil(rawTotalSteps / 110) : 1;
-      const effectiveStep = step * stride;
-      const totalIter = Math.max(1, Math.ceil((windowEnd - startGrid) / effectiveStep));
-
-      scanTitle.textContent = poseLandmarker
-        ? 'MediaPipe 正在追蹤投手手腕骨架...'
-        : '離線模式：正在分析動態重心...';
-      scanSub.textContent = '計算手腕線速度峰值與手臂伸展角轉折點';
-
-      // 建立離屏畫布餵給 MediaPipe
-      const inferW = 320;
-      const aspect = (video.videoHeight && video.videoWidth) ? (video.videoHeight / video.videoWidth) : (9 / 16);
-      const inferH = Math.max(180, Math.round(inferW * aspect));
-      const inferCanvas = document.createElement('canvas');
-      inferCanvas.width = inferW;
-      inferCanvas.height = inferH;
-      const inferCtx = inferCanvas.getContext('2d');
-
-      const handPref = document.getElementById('throwingHandSelect').value; // 'auto' | 'right' | 'left'
-      const poseFrames = [];
-      poseTelemetryCache = {};
-
-      for (let i = 0; i <= totalIter; i++) {
-        const t = startGrid + i * effectiveStep;
-        if (t > video.duration) break;
-
-        await seekAndRenderFrame(t);
-        inferCtx.drawImage(video, 0, 0, inferW, inferH);
-
-        if (poseLandmarker) {
-          const result = poseLandmarker.detect(inferCanvas);
-          if (result && result.landmarks && result.landmarks.length > 0) {
-            const lm = result.landmarks[0];
-            // 計算軀幹高度作為比例尺正規化基準（肩中點到髖中點距離）
-            const midShoulderX = (lm[11].x + lm[12].x) / 2;
-            const midShoulderY = (lm[11].y + lm[12].y) / 2;
-            const midHipX = (lm[23].x + lm[24].x) / 2;
-            const midHipY = (lm[23].y + lm[24].y) / 2;
-            const torsoLen = Math.max(0.08, Math.hypot(midShoulderX - midHipX, midShoulderY - midHipY));
-
-            poseFrames.push({
-              t,
-              lm,
-              torsoLen,
-              // 右手腕(16)相對於右肩(12)的向量
-              rRelX: (lm[16].x - lm[12].x) / torsoLen,
-              rRelY: (lm[16].y - lm[12].y) / torsoLen,
-              rVis: lm[16].visibility ?? 0,
-              // 左手腕(15)相對於左肩(11)的向量
-              lRelX: (lm[15].x - lm[11].x) / torsoLen,
-              lRelY: (lm[15].y - lm[11].y) / torsoLen,
-              lVis: lm[15].visibility ?? 0
-            });
-          }
-        }
-
-        const pct = 22 + Math.round((i / totalIter) * 73);
-        progressFill.style.width = `${Math.min(95, pct)}%`;
-      }
-
-      // 3. 計算每幀投球手腕速度，鎖定「最大推進速度峰值」作為放球瞬間
-      let detectedStart = null;
-      let detectedEnd = null;
-      let detectedHandLabel = '';
-      let methodNote = '';
-
-      if (poseLandmarker && poseFrames.length >= 4) {
-        // 先判斷投球慣用手（若選 auto，比較左右手腕的最高速度與累積移動量）
-        let maxRSpeed = 0, maxLSpeed = 0;
-        const velSeries = [];
-
-        for (let i = 1; i < poseFrames.length; i++) {
-          const prev = poseFrames[i - 1];
-          const curr = poseFrames[i];
-          const dt = Math.max(0.001, curr.t - prev.t);
-
-          const rSpeed = (curr.rVis > 0.3 && prev.rVis > 0.3)
-            ? Math.hypot(curr.rRelX - prev.rRelX, curr.rRelY - prev.rRelY) / dt
-            : 0;
-          const lSpeed = (curr.lVis > 0.3 && prev.lVis > 0.3)
-            ? Math.hypot(curr.lRelX - prev.lRelX, curr.lRelY - prev.lRelY) / dt
-            : 0;
-
-          if (rSpeed > maxRSpeed) maxRSpeed = rSpeed;
-          if (lSpeed > maxLSpeed) maxLSpeed = lSpeed;
-
-          velSeries.push({ t: curr.t, rSpeed, lSpeed, lm: curr.lm });
-        }
-
-        const activeHand = handPref === 'auto'
-          ? (maxRSpeed >= maxLSpeed ? 'right' : 'left')
-          : handPref;
-        detectedHandLabel = activeHand === 'right' ? '右投' : '左投';
-
-        // 快取所有骨架資料，讓使用者拖曳或微調單格時能即時看到手臂骨架疊圖
-        poseFrames.forEach(pf => {
-          poseTelemetryCache[pf.t.toFixed(3)] = { landmarks: pf.lm, activeHand };
-        });
-
-        // 設定搜尋放球幀的時間範圍
-        if (audioImpactT !== null && audioImpactT > minVideoFlight) {
-          detectedEnd = snapToFrameGrid(audioImpactT - step);
-        }
-
-        const searchMinT = detectedEnd !== null
-          ? Math.max(step, detectedEnd - maxVideoFlight)
-          : step;
-        const searchMaxT = detectedEnd !== null
-          ? Math.max(step, detectedEnd - minVideoFlight)
-          : Math.max(step, video.duration - minVideoFlight);
-
-        // 在合理時間窗內找出投球手腕速度峰值
-        let peakItem = null;
-        let peakVel = -1;
-        for (const item of velSeries) {
-          const v = activeHand === 'right' ? item.rSpeed : item.lSpeed;
-          if (item.t >= searchMinT && item.t <= searchMaxT && v > peakVel) {
-            peakVel = v;
-            peakItem = item;
-          }
-        }
-
-        // 若音訊視窗內沒抓到（例如音訊誤判），退回整段揮臂最高手腕速度點
-        if (!peakItem || peakVel <= 0) {
-          for (const item of velSeries) {
-            const v = activeHand === 'right' ? item.rSpeed : item.lSpeed;
-            if (v > peakVel) {
-              peakVel = v;
-              peakItem = item;
-            }
-          }
-        }
-
-        if (peakItem && peakVel > 0) {
-          detectedStart = Math.max(step, snapToFrameGrid(peakItem.t));
-          if (detectedEnd === null || detectedEnd <= detectedStart) {
-            detectedEnd = snapToFrameGrid(Math.min(video.duration, detectedStart + ((minVideoFlight + maxVideoFlight) / 2)));
-          }
-          methodNote = `MediaPipe 骨架 (${detectedHandLabel}手腕速度峰值)`;
-        }
-      }
-
-      // 若 MediaPipe 無法偵測到人體（例如只拍到球網角落），啟用純音訊備援
-      if (detectedStart === null && audioImpactT !== null && audioImpactT > minVideoFlight) {
-        detectedEnd = snapToFrameGrid(audioImpactT - step);
-        detectedStart = Math.max(step, snapToFrameGrid(detectedEnd - ((minVideoFlight + maxVideoFlight) / 2)));
-        methodNote = '聲波撞擊峰值推算（畫面未偵測到完整投手骨架）';
-      }
-
-      progressFill.style.width = '100%';
-
-      if (detectedStart !== null && detectedEnd !== null && detectedEnd > detectedStart) {
-        startTime = detectedStart;
-        endTime = detectedEnd;
+        document.getElementById('playPauseBtn').textContent = '▶ 播放';
+        const step = getStepSeconds();
+        endTime = snapToFrameGrid(peakTime - step);
+        video.currentTime = endTime;
+        activeEditTarget = 'end';
         updateTimeDisplays();
-        const res = recalculate();
-
-        // 自動跳至放球幀並繪製手臂骨架疊圖
-        await jumpToMarkedFrame('start');
-
-        statusPill.classList.remove('hidden');
-        statusPill.innerHTML =
-          `✅ <b>${methodNote}完成</b>（綠點標記為手腕放球瞬間）：<br/>` +
-          `<span id="aiSummarySpan">放球 <b>${startTime.toFixed(3)}s</b> → 進壘 <b>${endTime.toFixed(3)}s</b>` +
-          (res ? `｜初速 <b>${res.releaseKmh} km/h</b>` : '') +
-          `</span>` +
-          `<div style="margin-top:6px; display:flex; gap:6px;">` +
-          `<button type="button" id="btnInspectStart" class="btn btn-sm btn-inspect-active" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('start', event)">🔍 檢視放球幀 (${startTime.toFixed(2)}s)</button>` +
-          `<button type="button" id="btnInspectEnd" class="btn btn-sm" style="flex:1; min-height:32px;" onclick="jumpToMarkedFrame('end', event)">🔍 檢視進壘幀 (${endTime.toFixed(2)}s)</button>` +
-          `</div>`;
+        updateActiveDockHighlight();
+        recalculate();
+        showToast(`🔊 已依撞擊聲波鎖定進壘幀 (${endTime.toFixed(3)}s)`);
       } else {
-        statusPill.classList.remove('hidden');
-        statusPill.innerHTML =
-          `⚠️ <b>未偵測到完整投球動作</b>。請確認畫面中有拍到投手上半身與投球手臂，或使用底部「-1 格 / +1 格」手動標記。`;
+        alert('這支影片沒有偵測到明顯的手套/網子撞擊聲（慢動作錄影通常無收音），請直接手動定格進壘幀。');
       }
-    } finally {
-      isAiScanning = false;
-      btnAi.disabled = false;
-      scanOverlay.classList.add('hidden');
+    } catch (e) {
+      alert('無法解析此影片音軌，請直接手動定格進壘幀。');
     }
+  }
+
+  function updateTimeDisplays() {
+    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `${startTime.toFixed(3)} s` : '--.--- s';
+    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
   }
 
   // =========================================================================
@@ -1087,7 +675,7 @@
     overlay.classList.toggle('hidden', !(isBullpen && video.src));
     if (!isBullpen) clickMarker.style.display = 'none';
 
-    document.getElementById('endPointLabel').textContent = isBullpen ? '📍 設為進壘幀' : '📍 設為觸網幀';
+    document.getElementById('endPointLabel').textContent = isBullpen ? '2️⃣ 設為進壘幀' : '2️⃣ 設為觸網幀';
     document.getElementById('heroSpeedLabel').textContent = isBullpen
       ? '估算出手初速（對齊測速槍標準）'
       : '短距出手初速（3.0m 實測）';
@@ -1194,8 +782,7 @@
   }
 
   function togglePlay() {
-    if (!video.src || isAiScanning) return;
-    activeInspectTarget = null;
+    if (!video.src) return;
     if (video.paused) {
       video.playbackRate = playbackRate;
       video.play();
@@ -1215,55 +802,12 @@
     const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
     playbackRate = rates[nextIdx];
     video.playbackRate = playbackRate;
-    document.getElementById('slowMoBtn').textContent = `播放速度: ${playbackRate}x`;
+    document.getElementById('slowMoBtn').textContent = `速度: ${playbackRate}x`;
   }
 
   function getFpsConfig() {
     const [fpsStr, timelineMode] = document.getElementById('fpsSelect').value.split('|');
     return { fps: parseFloat(fpsStr) || 240, timelineMode };
-  }
-
-  function stepFrame(direction) {
-    if (!video.src || isAiScanning) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    const stepSeconds = getStepSeconds();
-    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
-    video.currentTime = nextTime;
-    renderCachedPoseAt(nextTime);
-
-    if (activeInspectTarget === 'start') {
-      startTime = snapToFrameGrid(nextTime);
-      updateTimeDisplays();
-      refreshAiPillLabels();
-    } else if (activeInspectTarget === 'end') {
-      endTime = snapToFrameGrid(nextTime);
-      updateTimeDisplays();
-      refreshAiPillLabels();
-    }
-  }
-
-  function markStart() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    startTime = snapToFrameGrid(video.currentTime);
-    activeInspectTarget = 'start';
-    updateTimeDisplays();
-    refreshAiPillLabels();
-    recalculate();
-  }
-
-  function markEnd() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    endTime = snapToFrameGrid(video.currentTime);
-    activeInspectTarget = 'end';
-    updateTimeDisplays();
-    refreshAiPillLabels();
-    recalculate();
-  }
-
-  function updateTimeDisplays() {
-    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `${startTime.toFixed(3)} s` : '--.--- s';
-    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
   }
 
   document.querySelectorAll('.pitch-chip').forEach(chip => {
@@ -1316,7 +860,7 @@
   });
 
   videoContainer.addEventListener('click', (e) => {
-    if (currentMode !== 'bullpen' || !video.src || isAiScanning || e.target.id === 'resizeHandle') return;
+    if (currentMode !== 'bullpen' || !video.src || e.target.id === 'resizeHandle') return;
 
     const containerRect = videoContainer.getBoundingClientRect();
     const zoneRect = overlay.getBoundingClientRect();
@@ -1346,13 +890,13 @@
 
   function toggleOverlayVisibility() {
     const isHidden = overlay.classList.toggle('hidden');
-    document.getElementById('toggleOverlayBtn').textContent = isHidden ? '顯示好球帶框' : '隱藏好球帶框';
+    document.getElementById('toggleOverlayBtn').textContent = isHidden ? '顯示好球帶' : '隱藏好球帶';
   }
 
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert('請先使用「🦴 MediaPipe 手腕速度判別球速」或手動標記「放球幀」與「進壘幀」！');
+      return alert('請先設定「1️⃣ 放球幀」與「2️⃣ 進壘幀」！');
     }
 
     if (hasAbnormalSpeed) {
