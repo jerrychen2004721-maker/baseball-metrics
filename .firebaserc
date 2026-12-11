@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "aimade-0721"
+  },
+  "targets": {
+    "aimade-0721": {
+      "hosting": {
+        "baseball": [
+          "baseball-ai0721"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
