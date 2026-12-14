@@ -126,22 +126,27 @@
     }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
-    /* AR 好球帶框 */
+    /* 進壘瞬間自動生成之 AR 好球帶框 */
+    @keyframes zonePopIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
     #strikeZoneOverlay {
       position: absolute; top: 22%; left: 35%; width: 30%; height: 48%;
-      border: 2px solid rgba(255, 255, 255, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.95);
       display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
       touch-action: none; z-index: 5;
-      box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.35), 0 0 0 1px rgba(0,0,0,0.5);
+      animation: zonePopIn 0.22s ease-out;
     }
-    #strikeZoneOverlay div { border: 1px dashed rgba(255, 255, 255, 0.45); pointer-events: none; }
+    #strikeZoneOverlay div { border: 1px dashed rgba(255, 255, 255, 0.48); pointer-events: none; }
     .resize-handle {
       position: absolute; right: -12px; bottom: -12px; width: 28px; height: 28px;
       background: var(--warning); border-radius: 50%; pointer-events: auto !important;
       border: 3px solid #000; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
     }
 
-    /* 本壘板寬度校準器（43.18cm 基準尺） */
+    /* 本壘板寬度基準尺（43.18cm） */
     #plateCalibrator {
       position: absolute;
       left: 38%;
@@ -164,7 +169,7 @@
       font-size: 10px;
       font-weight: 900;
       color: #fef3c7;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.75);
       padding: 1px 5px;
       border-radius: 4px;
       white-space: nowrap;
@@ -335,12 +340,14 @@
       padding: 8px 10px;
       margin-bottom: 10px;
       font-size: 0.82rem;
+      gap: 6px;
     }
     .zone-call-badge {
       font-weight: 800;
       padding: 3px 9px;
       border-radius: 99px;
       font-size: 0.78rem;
+      text-align: right;
     }
     .zone-call-strike { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
     .zone-call-ball { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
@@ -401,7 +408,7 @@
     .tag-strike { color: var(--accent); font-weight: 700; }
     .tag-ball { color: var(--warning); font-weight: 700; }
 
-    /* 底部固定雙鍵即時捕捉與獨立微調控制列 */
+    /* 底部固定操作列 */
     .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0;
       background: rgba(15, 21, 34, 0.98); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -486,7 +493,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 測速 ＋ 本壘板比例好球帶</span>
+    <span class="badge">進壘瞬間自動生成好球帶＋判別</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -508,7 +515,7 @@
     </label>
   </div>
 
-  <!-- 慢動作幀率快捷切換（支援 240fps 與 120fps） -->
+  <!-- 慢動作幀率快捷切換 -->
   <div class="slomo-quick-bar">
     <span>慢動作拍攝規格：</span>
     <div class="slomo-pill-group">
@@ -523,10 +530,10 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>可用「📐 校準本壘板」對齊本壘板寬度，自動生成標準比例好球帶</small>
+      <small>球進壘當下（AI 偵測或按 2️⃣ 進壘幀）將自動生成好球帶並判別好壞球</small>
     </div>
 
-    <!-- AR 好球帶框 -->
+    <!-- 進壘瞬間自動生成之 AR 好球帶框（預設隱藏，進壘瞬間自動彈出） -->
     <div id="strikeZoneOverlay" class="hidden">
       <div></div><div></div><div></div>
       <div></div><div></div><div></div>
@@ -548,14 +555,14 @@
   <!-- 本壘板校準控制浮動面板 -->
   <div class="plate-cal-panel hidden" id="plateCalPanel">
     <div class="plate-cal-panel-top">
-      <span>1. 拖曳黃條並拉兩端貼齊<b>本壘板兩側</b><br />2. 設定虛擬打者身高自動推算高低緣：</span>
+      <span>1. 拖曳黃條並拉兩端貼齊<b>本壘板兩側</b><br />2. 設定虛擬打者身高（進壘當下依此比例生成好球帶）：</span>
       <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
         <input type="number" id="batterHeightInput" value="175" min="130" max="210" inputmode="numeric" />
         <span>cm</span>
       </div>
     </div>
     <div class="plate-cal-actions">
-      <button type="button" class="btn btn-accent btn-sm" onclick="applyPlateCalibration()">✅ 套用生成標準好球帶</button>
+      <button type="button" class="btn btn-accent btn-sm" onclick="savePlateCalibration()">✅ 儲存本壘板基準</button>
       <button type="button" class="btn btn-sm" onclick="togglePlateCalibration(false)">取消</button>
     </div>
   </div>
@@ -563,7 +570,7 @@
   <!-- AI 自動偵測控制列 -->
   <div class="ai-detect-box">
     <button type="button" class="btn-ai" id="btnAutoDetect" onclick="runAutoDetect()">
-      🤖 AI 自動偵測（支援手持 240fps 防抖追蹤）
+      🤖 AI 自動偵測（進壘瞬間自動生成好球帶＋判別）
     </button>
     <div class="ai-progress-wrap hidden" id="aiProgressWrap">
       <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
@@ -586,11 +593,11 @@
   <div class="sub-controls-bar" id="subControlsBar">
     <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">速度: 0.25x</button>
     <button class="btn btn-warning btn-sm" id="plateCalBtn" onclick="togglePlateCalibration()">📐 校準本壘板</button>
-    <button class="btn btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">隱藏好球帶</button>
+    <button class="btn btn-sm" id="toggleOverlayBtn" onclick="toggleOverlayVisibility()">顯示好球帶</button>
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    📐 <b>標準比例好球帶：</b>點擊上方 <b>「📐 校準本壘板」</b>，將黃條對準地面本壘板左右兩緣（43.18cm），系統即依打者身高自動推算離地高度與九宮格尺寸；AI 偵測後也可按住紅點拖曳微調。
+    ⚡ <b>進壘當下自動生成：</b>可先點「📐 校準本壘板」對齊一次基準；之後在<b>球進壘當下</b>（執行 AI 自動偵測或按下 <code>2️⃣ 設為進壘幀</code>），好球帶框會自動生成並同步完成好壞球判別！
   </div>
 </div>
 
@@ -614,8 +621,8 @@
 
   <!-- 進壘好壞球即時判讀列（牛棚模式顯示） -->
   <div class="zone-call-bar" id="zoneCallBar">
-    <span style="color:var(--muted); font-weight:600;">📍 本球進壘落點判定：</span>
-    <span class="zone-call-badge zone-call-empty" id="zoneCallBadge">尚未標記（可 AI 自動標記或點擊畫面）</span>
+    <span style="color:var(--muted); font-weight:600; flex-shrink:0;">📍 進壘判別：</span>
+    <span class="zone-call-badge zone-call-empty" id="zoneCallBadge">等待球進壘（AI 偵測或按 2️⃣ 進壘幀）</span>
   </div>
 
   <div class="speed-guard-alert hidden" id="speedGuardAlert">
@@ -720,7 +727,7 @@
   </div>
 </div>
 
-<!-- 底部固定操作列：上方純瀏覽影格，下方各自獨立設定與微調 -->
+<!-- 底部固定操作列 -->
 <div class="bottom-dock">
   <div class="dock-inner">
     <div class="dock-step-row">
@@ -775,6 +782,14 @@
   let preferredSloMoFps = 240;
   let isCalibratingPlate = false;
 
+  // 儲存使用者校準後的本壘板基準比例（百分比座標，讓不同影片大小也能自動套用）
+  let savedPlateCalibration = {
+    leftPct: 38,
+    topPct: 76,
+    widthPct: 24,
+    isCalibrated: false
+  };
+
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
   const video = document.getElementById('videoPlayer');
@@ -817,7 +832,7 @@
     document.getElementById('pillFps240').classList.toggle('active', preferredSloMoFps === 240);
     document.getElementById('pillFps120').classList.toggle('active', preferredSloMoFps === 120);
     document.getElementById('albumImportSubLabel').textContent = `預設 ${preferredSloMoFps}fps 慢動作`;
-    document.getElementById('btnAutoDetect').textContent = `🤖 AI 自動偵測（支援手持 ${fps}fps 防抖追蹤）`;
+    document.getElementById('btnAutoDetect').textContent = `🤖 AI 自動偵測（進壘瞬間自動生成好球帶＋判別）`;
   }
 
   video.addEventListener('loadedmetadata', () => {
@@ -860,13 +875,17 @@
     return currentMode === 'bullpen' ? '進壘幀' : '觸網幀';
   }
 
-  function resetStrikeZoneMarker() {
+  function resetStrikeZoneState() {
     lastClickNormalized = null;
     markerPixelPos = null;
     clickMarker.style.display = 'none';
+    // 影片剛載入時好球帶預設隱藏，直到「球進壘當下」才自動生成顯示
+    overlay.classList.add('hidden');
+    document.getElementById('toggleOverlayBtn').textContent = '顯示好球帶';
+
     const badge = document.getElementById('zoneCallBadge');
     badge.className = 'zone-call-badge zone-call-empty';
-    badge.textContent = '尚未標記（可 AI 自動標記或點擊畫面）';
+    badge.textContent = '等待球進壘（AI 偵測或按 2️⃣ 進壘幀）';
   }
 
   function loadVideoFile(file, sourceType) {
@@ -889,19 +908,14 @@
 
     startTime = null;
     endTime = null;
-    resetStrikeZoneMarker();
+    resetStrikeZoneState();
     updateTimeDisplays();
     recalculate();
 
     const modeDesc = sourceType === 'camera'
       ? '已自動切為「60fps 一般流暢」'
       : `已自動設為「${preferredSloMoFps}fps 慢動作」`;
-    showToast(`影片已載入（${modeDesc}）！點「📐 校準本壘板」對齊寬度即可自動生成標準好球帶`);
-
-    if (currentMode === 'bullpen') {
-      overlay.classList.remove('hidden');
-      document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
-    }
+    showToast(`影片已載入（${modeDesc}）！球進壘當下（AI 偵測或按 2️⃣ 進壘幀）將自動生成好球帶`);
   }
 
   document.getElementById('labelCameraShoot').addEventListener('click', () => {
@@ -936,7 +950,7 @@
   }
 
   // =========================================================================
-  // 本壘板寬度比例尺校準（43.18cm） -> 自動生成標準比例與離地高度好球帶
+  // 本壘板寬度比例尺校準（43.18cm） & 進壘瞬間自動生成標準好球帶
   // =========================================================================
   function togglePlateCalibration(forceState) {
     if (currentMode !== 'bullpen') return;
@@ -949,37 +963,67 @@
     if (isCalibratingPlate) {
       video.pause();
       document.getElementById('playPauseBtn').textContent = '▶ 播放';
+      plateCalibrator.style.left = `${savedPlateCalibration.leftPct}%`;
+      plateCalibrator.style.top = `${savedPlateCalibration.topPct}%`;
+      plateCalibrator.style.width = `${savedPlateCalibration.widthPct}%`;
       showToast('📐 請拖曳黃條並拉動兩側圓點貼齊「本壘板左右邊緣」');
     }
   }
 
-  function applyPlateCalibration() {
+  function savePlateCalibration() {
     const containerRect = videoContainer.getBoundingClientRect();
     const plateRect = plateCalibrator.getBoundingClientRect();
-
     if (containerRect.width <= 0 || containerRect.height <= 0 || plateRect.width <= 10) return;
 
-    // 1. 取得本壘板在畫面上的像素寬度（真實本壘板寬度固定為 43.18 cm）
-    const plateWidthPx = plateRect.width;
-    const pxPerCm = plateWidthPx / 43.18;
+    savedPlateCalibration = {
+      leftPct: ((plateRect.left - containerRect.left) / containerRect.width) * 100,
+      topPct: ((plateRect.top - containerRect.top) / containerRect.height) * 100,
+      widthPct: (plateRect.width / containerRect.width) * 100,
+      isCalibrated: true
+    };
 
-    // 2. 依據虛擬打者身高推算棒球規則標準好球帶離地高度（膝蓋下緣 ~ 胸口腰帶中點）
+    togglePlateCalibration(false);
+
+    // 若目前已經停在進壘幀或已經生成好球帶，立刻依新校準比例更新好球帶並重算好壞球
+    if (endTime !== null || !overlay.classList.contains('hidden')) {
+      autoGenerateStrikeZoneAtImpact(null);
+    } else {
+      showToast('✅ 已儲存本壘板基準！接下來每球進壘當下都會依此比例自動生成好球帶');
+    }
+  }
+
+  /**
+   * 在「球進壘當下」自動生成標準比例九宮格好球帶框
+   * @param {Object|null} impactContainerPt - 若有 AI 偵測到的進壘點 {x, y}，在尚未手動校準本壘板時可輔助對齊水平中心
+   */
+  function autoGenerateStrikeZoneAtImpact(impactContainerPt = null) {
+    if (currentMode !== 'bullpen' || !video.src) return null;
+
+    const containerRect = videoContainer.getBoundingClientRect();
+    if (containerRect.width <= 0 || containerRect.height <= 0) return null;
+
     const batterHeightCm = Math.max(120, Math.min(220, parseFloat(document.getElementById('batterHeightInput').value) || 175));
-    const bottomEdgeCm = batterHeightCm * 0.275; // 膝蓋下緣離地高度 (175cm -> ~48.1cm)
-    const topEdgeCm = batterHeightCm * 0.595;    // 胸口腰帶中點離地高度 (175cm -> ~104.1cm)
-    const zoneHeightCm = topEdgeCm - bottomEdgeCm; // 好球帶總高度 (~56.0cm)
+    const bottomEdgeCm = batterHeightCm * 0.275; // 膝蓋下緣離地高度
+    const topEdgeCm = batterHeightCm * 0.595;    // 胸口腰帶中點離地高度
+    const zoneHeightCm = topEdgeCm - bottomEdgeCm;
 
-    // 3. 計算好球帶在畫面上的目標像素位置（以本壘板中心點向上延伸）
-    const plateCenterX = (plateRect.left - containerRect.left) + plateRect.width / 2;
-    const plateSurfaceY = (plateRect.top - containerRect.top) + plateRect.height * 0.45;
+    // 取得本壘板像素寬度與位置
+    let plateWidthPx = (savedPlateCalibration.widthPct / 100) * containerRect.width;
+    let plateCenterX = ((savedPlateCalibration.leftPct + savedPlateCalibration.widthPct / 2) / 100) * containerRect.width;
+    let plateSurfaceY = ((savedPlateCalibration.topPct + 1.5) / 100) * containerRect.height;
 
-    const zoneWidthPx = plateWidthPx; // 好球帶寬度等於本壘板寬度 43.18cm
+    // 若使用者尚未手動校準本壘板，且有 AI 抓到進壘點，則以 AI 進壘點 X 作為本壘板水平中心參考
+    if (!savedPlateCalibration.isCalibrated && impactContainerPt) {
+      plateCenterX = impactContainerPt.x;
+    }
+
+    const pxPerCm = plateWidthPx / 43.18;
+    const zoneWidthPx = plateWidthPx;
     const zoneHeightPx = zoneHeightCm * pxPerCm;
     const zoneBottomY = plateSurfaceY - (bottomEdgeCm * pxPerCm);
     const zoneTopY = zoneBottomY - zoneHeightPx;
     const zoneLeftX = plateCenterX - (zoneWidthPx / 2);
 
-    // 4. 轉為百分比套用到 AR 好球帶框（限制於畫面安全範圍內）
     let leftPct = (zoneLeftX / containerRect.width) * 100;
     let topPct = (zoneTopY / containerRect.height) * 100;
     let widthPct = (zoneWidthPx / containerRect.width) * 100;
@@ -990,6 +1034,10 @@
     leftPct = Math.max(0, Math.min(100 - widthPct, leftPct));
     topPct = Math.max(0, Math.min(100 - heightPct, topPct));
 
+    // 觸發進壘生成動畫並顯示標準九宮格好球帶
+    overlay.style.animation = 'none';
+    overlay.offsetHeight; // trigger reflow
+    overlay.style.animation = '';
     overlay.style.left = `${leftPct.toFixed(2)}%`;
     overlay.style.top = `${topPct.toFixed(2)}%`;
     overlay.style.width = `${widthPct.toFixed(2)}%`;
@@ -997,18 +1045,15 @@
     overlay.classList.remove('hidden');
     document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
 
-    togglePlateCalibration(false);
-
-    // 若畫面上已有進壘紅點，立即以新的標準好球帶框重算好壞球
+    // 若畫面上已有進壘紅點，立即依新生成的好球帶重算好壞球
     if (markerPixelPos) {
-      evaluateStrikeZoneAtCoords(markerPixelPos.x, markerPixelPos.y, false);
+      return evaluateStrikeZoneAtCoords(markerPixelPos.x, markerPixelPos.y, false);
     }
-
-    showToast(`✅ 已依本壘板比例生成標準好球帶（打者 ${batterHeightCm}cm｜高 ${zoneHeightCm.toFixed(1)}cm × 寬 43.2cm）`);
+    return null;
   }
 
   // 本壘板基準尺拖曳與雙端拉伸互動
-  let plateAction = null; // 'move' | 'left' | 'right'
+  let plateAction = null;
   let plateStartX = 0, plateStartY = 0;
   let plateInitLeft = 0, plateInitTop = 0, plateInitWidth = 0;
 
@@ -1076,6 +1121,11 @@
   function setStrikeZoneMarkerAtContainerCoords(containerX, containerY, isAuto = false) {
     if (currentMode !== 'bullpen' || !video.src) return null;
 
+    // 確保好球帶框已於進壘瞬間生成並顯示
+    if (overlay.classList.contains('hidden')) {
+      autoGenerateStrikeZoneAtImpact({ x: containerX, y: containerY });
+    }
+
     const containerRect = videoContainer.getBoundingClientRect();
     const clampedX = Math.max(0, Math.min(containerRect.width, containerX));
     const clampedY = Math.max(0, Math.min(containerRect.height, containerY));
@@ -1113,7 +1163,7 @@
 
     const badge = document.getElementById('zoneCallBadge');
     badge.className = `zone-call-badge ${isStrike ? 'zone-call-strike' : 'zone-call-ball'}`;
-    badge.textContent = `${isAuto ? '🤖 AI 預判：' : ''}${zoneLabel}`;
+    badge.textContent = `${isAuto ? '🤖 進壘判定：' : ''}${zoneLabel}`;
 
     return lastClickNormalized;
   }
@@ -1143,7 +1193,7 @@
   }
 
   // =========================================================================
-  // AI 電子防抖背景對齊 ＋ 240fps / 120fps 自適應白色高速球體軌跡追蹤引擎
+  // AI 電子防抖背景對齊 ＋ 進壘瞬間自動生成好球帶與好壞球判別
   // =========================================================================
   function seekToExact(timeSec) {
     return new Promise((resolve) => {
@@ -1430,24 +1480,26 @@
         drawDetectedTrajectory(bestTrack, procW, procH);
         await seekToExact(endTime);
 
+        // 球進壘當下：自動生成標準比例好球帶框 ＋ 標記進壘紅點並完成好壞球判別
         let zoneCallText = '';
         if (currentMode === 'bullpen') {
-          overlay.classList.remove('hidden');
-          document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
-
           const plateIdx = Math.max(0, bestTrack.length - 2);
           const platePt = bestTrack[plateIdx];
           const mapped = mapProcCoordToContainer(platePt.x, platePt.y, procW, procH);
+
+          // 1. 進壘瞬間自動生成好球帶框
+          autoGenerateStrikeZoneAtImpact(mapped);
+          // 2. 在好球帶框上標記進壘紅點並判別好壞球
           const zoneRes = setStrikeZoneMarkerAtContainerCoords(mapped.x, mapped.y, true);
           if (zoneRes) {
-            zoneCallText = `｜預判：${zoneRes.zoneLabel}（可拖曳紅點微調）`;
+            zoneCallText = `｜${zoneRes.zoneLabel}（可拖曳紅點微調）`;
           }
         }
 
         if (res) {
-          showToast(`🤖 AI 偵測完成！初速 ${res.releaseKmh} km/h${zoneCallText}`);
+          showToast(`⚡ 進壘判別完成！初速 ${res.releaseKmh} km/h${zoneCallText}`);
         } else {
-          showToast(`🤖 AI 已鎖定時間點，請確認距離與幀率設定`);
+          showToast(`⚡ 已鎖定進壘瞬間並生成好球帶，請確認距離與幀率設定`);
         }
       } else {
         alert(
@@ -1504,7 +1556,7 @@
   }
 
   // =========================================================================
-  // 獨立鎖定與微調控制邏輯（防跑位）
+  // 獨立鎖定與微調控制邏輯（按下 2️⃣ 進壘幀當下亦自動生成好球帶並判別）
   // =========================================================================
   function stepVideoOnly(direction) {
     if (!video.src || isScanningAI) return;
@@ -1544,10 +1596,24 @@
     const res = recalculate();
     const noun = getEndPointNoun();
 
+    // 標準牛棚模式下，球進壘當下立即自動生成標準比例好球帶框並重算好壞球
+    let zoneStatusMsg = '';
+    if (currentMode === 'bullpen') {
+      const zoneRes = autoGenerateStrikeZoneAtImpact(markerPixelPos);
+      if (zoneRes) {
+        zoneStatusMsg = `｜${zoneRes.zoneLabel}`;
+      } else {
+        const badge = document.getElementById('zoneCallBadge');
+        badge.className = 'zone-call-badge zone-call-empty';
+        badge.textContent = '已生成好球帶！請點擊畫面中球的位置判別';
+        zoneStatusMsg = '｜已自動生成好球帶，請點擊球體位置判別好壞球';
+      }
+    }
+
     if (res) {
-      showToast(`🔒 已鎖定${noun} (${endTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
+      showToast(`⚡ 已鎖定${noun} (${endTime.toFixed(3)}s)｜初速 ${res.releaseKmh} km/h${zoneStatusMsg}`);
     } else {
-      showToast(`🔒 已鎖定${noun} (${endTime.toFixed(3)}s)，請確認「1️⃣ 放球幀」是否已設定且早於${noun}`);
+      showToast(`⚡ 已鎖定${noun} (${endTime.toFixed(3)}s)${zoneStatusMsg}`);
     }
   }
 
@@ -1568,6 +1634,9 @@
       video.currentTime = endTime;
       updateTimeDisplays();
       const res = recalculate();
+      if (currentMode === 'bullpen' && overlay.classList.contains('hidden')) {
+        autoGenerateStrikeZoneAtImpact(markerPixelPos);
+      }
       showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
     }
   }
@@ -1635,15 +1704,18 @@
     document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
     document.getElementById('zoneCallBar').classList.toggle('hidden', !isBullpen);
 
-    if (!isBullpen && isCalibratingPlate) {
-      togglePlateCalibration(false);
-    }
-
-    overlay.classList.toggle('hidden', !(isBullpen && video.src));
     if (!isBullpen) {
+      if (isCalibratingPlate) togglePlateCalibration(false);
+      overlay.classList.add('hidden');
       clickMarker.style.display = 'none';
-    } else if (markerPixelPos) {
-      clickMarker.style.display = 'block';
+    } else {
+      if (endTime !== null || markerPixelPos) {
+        overlay.classList.remove('hidden');
+        document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
+      }
+      if (markerPixelPos) {
+        clickMarker.style.display = 'block';
+      }
     }
 
     document.getElementById('heroSpeedLabel').textContent = isBullpen
@@ -1891,13 +1963,18 @@
     const clickY = e.clientY - containerRect.top;
     const zoneRes = setStrikeZoneMarkerAtContainerCoords(clickX, clickY, false);
     if (zoneRes) {
-      showToast(`📍 已標記落點：${zoneRes.zoneLabel}（可按住紅點拖曳微調）`);
+      showToast(`📍 進壘判別：${zoneRes.zoneLabel}（可按住紅點拖曳微調）`);
     }
   });
 
   function toggleOverlayVisibility() {
-    const isHidden = overlay.classList.toggle('hidden');
-    document.getElementById('toggleOverlayBtn').textContent = isHidden ? '顯示好球帶' : '隱藏好球帶';
+    if (!video.src) return;
+    if (overlay.classList.contains('hidden')) {
+      autoGenerateStrikeZoneAtImpact(markerPixelPos);
+    } else {
+      overlay.classList.add('hidden');
+      document.getElementById('toggleOverlayBtn').textContent = '顯示好球帶';
+    }
   }
 
   function savePitchRecord() {
