@@ -15,6 +15,7 @@
       --muted: #94a3b8;
       --accent: #10b981;
       --secondary: #3b82f6;
+      --ai-purple: #8b5cf6;
       --warning: #f59e0b;
       --danger: #ef4444;
       --safe-bottom: env(safe-area-inset-bottom, 12px);
@@ -46,7 +47,7 @@
     }
     .header-top { display: flex; justify-content: space-between; align-items: center; }
     header h1 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .badge { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(139, 92, 246, 0.45); }
 
     .mode-tabs {
       display: grid;
@@ -89,6 +90,10 @@
       aspect-ratio: 16/9; max-height: 56vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
     }
     video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    #trackingOverlayCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 4;
+    }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
     /* AR 好球帶框 */
@@ -109,6 +114,53 @@
       position: absolute; width: 18px; height: 18px; background: var(--danger); border: 2.5px solid #fff;
       border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none;
       box-shadow: 0 0 10px rgba(239, 68, 68, 0.95); z-index: 7;
+    }
+
+    /* AI 自動掃描按鈕與進度條 */
+    .ai-detect-box {
+      margin-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .btn-ai {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 11px;
+      border: 1px solid rgba(167, 139, 250, 0.6);
+      background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(124, 58, 237, 0.35);
+    }
+    .btn-ai:active { transform: scale(0.98); }
+    .btn-ai:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .ai-progress-wrap {
+      background: #0f1522;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .ai-progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .ai-progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #8b5cf6, #10b981);
+      transition: width 0.1s linear;
     }
 
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
@@ -279,7 +331,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">慢動作獨立鎖定測速</span>
+    <span class="badge">AI 電子防抖 ＋ 獨立鎖定</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -303,10 +355,11 @@
 
   <div class="video-wrapper" id="videoContainer">
     <video id="videoPlayer" playsinline webkit-playsinline preload="auto"></video>
+    <canvas id="trackingOverlayCanvas"></canvas>
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>已鎖定的放球幀不會因按「+1 格」尋找進壘/觸網幀而跑掉</small>
+      <small>推薦從側面拍攝 240fps 慢動作，免三腳架即可一鍵 AI 自動測速</small>
     </div>
 
     <!-- AR 好球帶框 -->
@@ -318,6 +371,22 @@
     </div>
 
     <div id="clickMarker"></div>
+  </div>
+
+  <!-- AI 自動偵測控制列 -->
+  <div class="ai-detect-box">
+    <button type="button" class="btn-ai" id="btnAutoDetect" onclick="runAutoDetect()">
+      🤖 自動偵測（支援手持 240fps 防抖追蹤）
+    </button>
+    <div class="ai-progress-wrap hidden" id="aiProgressWrap">
+      <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
+        <span id="aiProgressLabel">正在進行電子防抖背景對齊...</span>
+        <span id="aiProgressPct">0%</span>
+      </div>
+      <div class="ai-progress-bar-bg">
+        <div class="ai-progress-bar-fill" id="aiProgressFill"></div>
+      </div>
+    </div>
   </div>
 
   <div class="status-toast hidden" id="quickWorkflowToast"></div>
@@ -334,7 +403,7 @@
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    🔒 <b>防跑位設計：</b>設定「1️⃣ 設為放球幀」後時間即自動鎖定，按上方 <code>⏮ -1 格</code> / <code>+1 格 ⏭</code> 只會移動影片畫面，不會改動已鎖定的時間；若要微調某一點，請按該卡片下方的 <code>-1</code> / <code>+1</code>。
+    💡 <b>手持自動測速秘訣：</b>從側面拍攝（確保同時拍到投手放球與捕手/網子），匯入 240fps 影片後點擊上方紫色 <b>「🤖 自動偵測」</b>，系統會自動補償手震並鎖定放球幀與進壘幀，必要時再用底部 <code>-1 / +1 格</code> 微調。
   </div>
 </div>
 
@@ -507,6 +576,7 @@
   let recommendedFpsTarget = '60|real';
   let hasAbnormalSpeed = false;
   let currentVideoFile = null;
+  let isScanningAI = false;
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -516,6 +586,7 @@
   const overlay = document.getElementById('strikeZoneOverlay');
   const clickMarker = document.getElementById('clickMarker');
   const fpsSelect = document.getElementById('fpsSelect');
+  const trackOverlayCanvas = document.getElementById('trackingOverlayCanvas');
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
@@ -528,6 +599,8 @@
   video.addEventListener('loadedmetadata', () => {
     if (video.videoWidth && video.videoHeight) {
       videoContainer.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      trackOverlayCanvas.width = video.videoWidth;
+      trackOverlayCanvas.height = video.videoHeight;
     }
     updateScrubberUI();
   });
@@ -541,8 +614,13 @@
     document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
   }
 
+  function clearTrackingOverlay() {
+    const ctx = trackOverlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, trackOverlayCanvas.width, trackOverlayCanvas.height);
+  }
+
   function scrubVideo(val) {
-    if (!video.duration) return;
+    if (!video.duration || isScanningAI) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     video.currentTime = (val / 1000) * video.duration;
@@ -573,6 +651,7 @@
     video.playbackRate = playbackRate;
     document.getElementById('placeholderText').style.display = 'none';
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    clearTrackingOverlay();
 
     startTime = null;
     endTime = null;
@@ -584,7 +663,7 @@
     const modeDesc = sourceType === 'camera'
       ? '已自動切為「60fps 一般流暢」'
       : '已自動切回「240fps 慢動作」';
-    showToast(`影片已載入（${modeDesc}）！請找到放球瞬間後點擊「1️⃣ 設為放球幀」`);
+    showToast(`影片已載入（${modeDesc}）！可點擊「🤖 自動偵測」或手動鎖定放球與${getEndPointNoun()}`);
 
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
@@ -621,9 +700,357 @@
     return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
   }
 
-  // 純粹移動影片「上一格 / 下一格」，絕對不會連動修改已鎖定的放球幀或進壘/觸網幀
+  // =========================================================================
+  // AI 電子防抖背景對齊 ＋ 240fps 白色高速球體軌跡追蹤引擎
+  // =========================================================================
+  function seekToExact(timeSec) {
+    return new Promise((resolve) => {
+      const target = Math.max(0, Math.min(video.duration || 0, timeSec));
+      if (Math.abs(video.currentTime - target) < 0.0005) {
+        return resolve();
+      }
+      const onSeeked = () => {
+        video.removeEventListener('seeked', onSeeked);
+        resolve();
+      };
+      video.addEventListener('seeked', onSeeked);
+      video.currentTime = target;
+    });
+  }
+
+  // 計算兩影格邊緣背景的全域位移 (dx, dy)，補償手持拍攝晃動
+  function estimateHandShakeShift(prevLuma, currLuma, w, h) {
+    const maxShift = 6; // 在降採樣解析度下的最大像素偏移補償
+    const marginX = Math.floor(w * 0.14);
+    const marginY = Math.floor(h * 0.16);
+    let bestDx = 0, bestDy = 0;
+    let minSad = Infinity;
+
+    for (let dy = -maxShift; dy <= maxShift; dy += 2) {
+      for (let dx = -maxShift; dx <= maxShift; dx += 2) {
+        let sad = 0;
+        let samples = 0;
+        // 取樣上下左右邊緣的背景帶（避開畫面中央投手與球道主體）
+        for (let y = maxShift; y < h - maxShift; y += 3) {
+          for (let x = maxShift; x < w - maxShift; x += 3) {
+            const isBorder = (x < marginX || x > w - marginX || y < marginY || y > h - marginY);
+            if (!isBorder) continue;
+            const cVal = currLuma[y * w + x];
+            const pVal = prevLuma[(y + dy) * w + (x + dx)];
+            sad += Math.abs(cVal - pVal);
+            samples++;
+          }
+        }
+        const avgSad = samples > 0 ? sad / samples : Infinity;
+        if (avgSad < minSad) {
+          minSad = avgSad;
+          bestDx = dx;
+          bestDy = dy;
+        }
+      }
+    }
+    return { dx: bestDx, dy: bestDy };
+  }
+
+  // 在防抖對齊後的差異影格中，尋找高亮白色小型移動連通區塊（候選棒球）
+  function extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, w, h) {
+    const pad = 7;
+    const mask = new Uint8Array(w * h);
+
+    for (let y = pad; y < h - pad; y++) {
+      for (let x = pad; x < w - pad; x++) {
+        const px = x + dx;
+        const py = y + dy;
+        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+        const idx = y * w + x;
+        const cVal = currLuma[idx];
+        const pVal = prevLuma[py * w + px];
+        // 棒球特徵：當前亮度高(白色皮革)，且相較前一格防抖對齊後明顯出現亮度差
+        if (cVal > 148 && (cVal - pVal) > 26) {
+          mask[idx] = 1;
+        }
+      }
+    }
+
+    const visited = new Uint8Array(w * h);
+    const candidates = [];
+    const stack = new Int32Array(w * h);
+
+    for (let y = pad; y < h - pad; y++) {
+      for (let x = pad; x < w - pad; x++) {
+        const startIdx = y * w + x;
+        if (!mask[startIdx] || visited[startIdx]) continue;
+
+        let top = 0;
+        stack[top++] = startIdx;
+        visited[startIdx] = 1;
+
+        let area = 0, sumX = 0, sumY = 0;
+        let minX = x, maxX = x, minY = y, maxY = y;
+
+        while (top > 0) {
+          const cur = stack[--top];
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+          area++;
+          sumX += cx;
+          sumY += cy;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+
+          const neighbors = [cur - 1, cur + 1, cur - w, cur + w];
+          for (let n = 0; n < 4; n++) {
+            const nb = neighbors[n];
+            if (nb >= 0 && nb < w * h && mask[nb] && !visited[nb]) {
+              visited[nb] = 1;
+              stack[top++] = nb;
+            }
+          }
+        }
+
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        const aspect = bw / Math.max(1, bh);
+
+        // 篩選面積符合棒球大小（排除大型人體輪廓與單點噪點）
+        if (area >= 2 && area <= 65 && aspect >= 0.35 && aspect <= 2.8) {
+          candidates.push({
+            x: sumX / area,
+            y: sumY / area,
+            area
+          });
+        }
+      }
+    }
+    return candidates;
+  }
+
+  async function runAutoDetect() {
+    if (!video.src || !video.duration) {
+      return alert('請先拍攝或匯入投球影片！');
+    }
+    if (isScanningAI) return;
+
+    isScanningAI = true;
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    clearTrackingOverlay();
+
+    const btnAi = document.getElementById('btnAutoDetect');
+    const progWrap = document.getElementById('aiProgressWrap');
+    const progLabel = document.getElementById('aiProgressLabel');
+    const progPct = document.getElementById('aiProgressPct');
+    const progFill = document.getElementById('aiProgressFill');
+
+    btnAi.disabled = true;
+    progWrap.classList.remove('hidden');
+
+    try {
+      const step = getStepSeconds();
+      // 若影片過長，最多掃描前 8 秒避免手機記憶體與時間過久
+      const scanDuration = Math.min(video.duration, 8.0);
+      const totalFrames = Math.floor(scanDuration / step);
+
+      if (totalFrames < 8) {
+        throw new Error('影片長度過短，無法進行軌跡追蹤。');
+      }
+
+      // 建立離屏分析畫布（降採樣至寬度 192px 以兼顧手持防抖精度與手機瀏覽器運算速度）
+      const procW = 192;
+      const aspect = (video.videoHeight || 9) / (video.videoWidth || 16);
+      const procH = Math.max(108, Math.round(procW * aspect));
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = procW;
+      offCanvas.height = procH;
+      const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+      let prevLuma = null;
+      const frameDetections = [];
+
+      for (let i = 0; i < totalFrames; i++) {
+        const t = i * step;
+        await seekToExact(t);
+
+        offCtx.drawImage(video, 0, 0, procW, procH);
+        const imgData = offCtx.getImageData(0, 0, procW, procH).data;
+        const currLuma = new Uint8Array(procW * procH);
+
+        for (let p = 0, q = 0; p < imgData.length; p += 4, q++) {
+          // 亮度公式：強調白色皮革反射
+          currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
+        }
+
+        if (prevLuma) {
+          const { dx, dy } = estimateHandShakeShift(prevLuma, currLuma, procW, procH);
+          const cands = extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, procW, procH);
+          frameDetections.push({ frameIdx: i, time: t, cands, dx, dy });
+        }
+
+        prevLuma = currLuma;
+
+        if (i % 4 === 0 || i === totalFrames - 1) {
+          const pct = Math.round(((i + 1) / totalFrames) * 100);
+          progPct.textContent = `${pct}%`;
+          progFill.style.width = `${pct}%`;
+          progLabel.textContent = `手持防抖對齊與球體追蹤中 (${i + 1}/${totalFrames} 格)...`;
+        }
+      }
+
+      // 從候選點中串接「單方向高速等速飛行軌跡」
+      let bestTrack = [];
+
+      for (let s = 0; s < frameDetections.length - 3; s++) {
+        const startDet = frameDetections[s];
+        for (const seed of startDet.cands) {
+          const track = [{ frameIdx: startDet.frameIdx, time: startDet.time, x: seed.x, y: seed.y }];
+          let vx = null, vy = null;
+          let missed = 0;
+
+          for (let k = s + 1; k < frameDetections.length; k++) {
+            const det = frameDetections[k];
+            const dtFrames = det.frameIdx - track[track.length - 1].frameIdx;
+            if (dtFrames > 3) break; // 最多容許連續 2 格被遮擋或融合
+
+            const lastPt = track[track.length - 1];
+            let bestMatch = null;
+            let bestScore = Infinity;
+
+            for (const c of det.cands) {
+              const stepX = (c.x - lastPt.x) / dtFrames;
+              const stepY = (c.y - lastPt.y) / dtFrames;
+              const speedPx = Math.hypot(stepX, stepY);
+
+              // 棒球在畫面中必須具備明顯水平位移（排除原地晃動雜訊）
+              if (Math.abs(stepX) < 1.2 || speedPx > 28) continue;
+
+              if (vx === null) {
+                // 第二點確立飛行方向
+                if (speedPx < bestScore) {
+                  bestScore = speedPx;
+                  bestMatch = { pt: c, vx: stepX, vy: stepY };
+                }
+              } else {
+                // 後續點必須符合線性預測位置（容許重力下墜與透視微變）
+                const predX = lastPt.x + vx * dtFrames;
+                const predY = lastPt.y + vy * dtFrames;
+                const err = Math.hypot(c.x - predX, c.y - predY);
+                const sameDir = (stepX * vx) > 0;
+                if (sameDir && err < 6.5 && err < bestScore) {
+                  bestScore = err;
+                  bestMatch = {
+                    pt: c,
+                    vx: vx * 0.65 + stepX * 0.35,
+                    vy: vy * 0.65 + stepY * 0.35
+                  };
+                }
+              }
+            }
+
+            if (bestMatch) {
+              track.push({ frameIdx: det.frameIdx, time: det.time, x: bestMatch.pt.x, y: bestMatch.pt.y });
+              vx = bestMatch.vx;
+              vy = bestMatch.vy;
+              missed = 0;
+            } else {
+              missed++;
+              if (missed >= 3) break;
+            }
+          }
+
+          // 評估軌跡總水平跨度與點數，選出最可靠的飛行主軌跡
+          if (track.length >= 4) {
+            const spanX = Math.abs(track[track.length - 1].x - track[0].x);
+            const score = track.length * 10 + spanX;
+            const bestSpanX = bestTrack.length >= 2 ? Math.abs(bestTrack[bestTrack.length - 1].x - bestTrack[0].x) : 0;
+            const bestTotalScore = bestTrack.length * 10 + bestSpanX;
+            if (score > bestTotalScore) {
+              bestTrack = track;
+            }
+          }
+        }
+      }
+
+      if (bestTrack.length >= 4) {
+        // 第一個偵測到的高速離手位置往前 1 格即為放球幀；最後一個軌跡點往後 1 格即為進壘/觸網撞擊幀
+        const detectedStart = snapToFrameGrid(Math.max(0, bestTrack[0].time - step));
+        const detectedEnd = snapToFrameGrid(Math.min(video.duration, bestTrack[bestTrack.length - 1].time + step));
+
+        startTime = detectedStart;
+        endTime = detectedEnd;
+        updateTimeDisplays();
+        const res = recalculate();
+
+        // 在畫面上繪製辨識到的球路軌跡
+        drawDetectedTrajectory(bestTrack, procW, procH);
+        await seekToExact(endTime);
+
+        if (res) {
+          showToast(`🤖 AI 自動偵測完成（追蹤 ${bestTrack.length} 格軌跡）！初速 ${res.releaseKmh} km/h，可用下方微調小鍵確認`);
+        } else {
+          showToast(`🤖 AI 已鎖定時間點，請確認距離與幀率設定是否正確`);
+        }
+      } else {
+        alert(
+          '未能自動鎖定完整飛行軌跡（可能原因：背景有大量白色移動物體、光線過暗，或畫面為正面視角導致球體水平位移過小）。\n\n建議改用「側面視角」拍攝，或直接用下方 1️⃣ / 2️⃣ 手動鎖定按鈕操作！'
+        );
+      }
+    } catch (err) {
+      alert(`自動分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
+    } finally {
+      isScanningAI = false;
+      btnAi.disabled = false;
+      progWrap.classList.add('hidden');
+      progFill.style.width = '0%';
+    }
+  }
+
+  function drawDetectedTrajectory(track, procW, procH) {
+    const w = trackOverlayCanvas.width;
+    const h = trackOverlayCanvas.height;
+    const ctx = trackOverlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    if (!track || track.length < 2) return;
+    const scaleX = w / procW;
+    const scaleY = h / procH;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.85)';
+    ctx.lineWidth = Math.max(3, w * 0.004);
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    track.forEach((pt, idx) => {
+      const px = pt.x * scaleX;
+      const py = pt.y * scaleY;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // 標出起點(放球)與終點(進壘/觸網)
+    const first = track[0];
+    const last = track[track.length - 1];
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(first.x * scaleX, first.y * scaleY, Math.max(6, w * 0.008), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(last.x * scaleX, last.y * scaleY, Math.max(6, w * 0.008), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 獨立鎖定與微調控制邏輯（防跑位）
+  // =========================================================================
   function stepVideoOnly(direction) {
-    if (!video.src) return;
+    if (!video.src || isScanningAI) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     const stepSeconds = getStepSeconds();
@@ -631,7 +1058,6 @@
     video.currentTime = snapToFrameGrid(nextTime);
   }
 
-  // 設定放球幀（獨立鎖定）
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
@@ -639,17 +1065,15 @@
     updateTimeDisplays();
     const res = recalculate();
 
-    if (video.paused) {
+    if (res) {
+      showToast(`🔥 已更新放球幀 (${startTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
+    } else if (video.paused) {
       showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，可安心按「下一格 ⏭」尋找${getEndPointNoun()}`);
     } else {
       showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，看到球到位時點擊「2️⃣ 設為${getEndPointNoun()}」`);
     }
-    if (res) {
-      showToast(`🔥 已更新放球幀 (${startTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
-    }
   }
 
-  // 設定進壘幀 / 觸網幀（獨立鎖定）
   function markEnd() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
@@ -670,9 +1094,8 @@
     }
   }
 
-  // 專屬單格微調按鈕（只在明確點擊該卡片下的 -1 / +1 格時微調，並自動將畫面帶到該格確認）
   function nudgeMark(which, direction) {
-    if (!video.src) return;
+    if (!video.src || isScanningAI) return;
     const step = getStepSeconds();
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
@@ -692,9 +1115,8 @@
     }
   }
 
-  // 點擊「檢視」直接跳回該已鎖定影格檢查畫面
   function jumpToMark(which) {
-    if (!video.src) return;
+    if (!video.src || isScanningAI) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
 
@@ -780,10 +1202,10 @@
         recalculate();
         showToast(`🔊 已依撞擊聲波鎖定${getEndPointNoun()} (${endTime.toFixed(3)}s)`);
       } else {
-        alert(`這支影片沒有偵測到明顯的撞擊聲（慢動作錄影通常無收音），請直接手動鎖定${getEndPointNoun()}。`);
+        alert(`這支影片沒有偵測到明顯的撞擊聲（慢動作錄影通常無收音），請使用「🤖 自動偵測」或手動鎖定${getEndPointNoun()}。`);
       }
     } catch (e) {
-      alert(`無法解析此影片音軌，請直接手動鎖定${getEndPointNoun()}。`);
+      alert(`無法解析此影片音軌，請使用「🤖 自動偵測」或手動鎖定${getEndPointNoun()}。`);
     }
   }
 
@@ -915,7 +1337,7 @@
   }
 
   function togglePlay() {
-    if (!video.src) return;
+    if (!video.src || isScanningAI) return;
     if (video.paused) {
       video.playbackRate = playbackRate;
       video.play();
@@ -1029,7 +1451,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert(`請先設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+      return alert(`請先使用「🤖 自動偵測」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
