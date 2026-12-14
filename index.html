@@ -143,10 +143,31 @@
       border: 3px solid #000; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
     }
 
+    /* 可拖曳進壘落點紅點標記 */
     #clickMarker {
-      position: absolute; width: 18px; height: 18px; background: var(--danger); border: 2.5px solid #fff;
-      border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none;
-      box-shadow: 0 0 10px rgba(239, 68, 68, 0.95); z-index: 7;
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background: var(--danger);
+      border: 3px solid #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      display: none;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.95), 0 0 0 6px rgba(239, 68, 68, 0.28);
+      z-index: 8;
+      touch-action: none;
+      cursor: grab;
+    }
+    #clickMarker:active {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) scale(1.18);
+      box-shadow: 0 0 16px rgba(239, 68, 68, 1), 0 0 0 10px rgba(239, 68, 68, 0.35);
+    }
+    #clickMarker::after {
+      content: "";
+      position: absolute;
+      inset: -12px; /* 擴大手機手指觸控熱區 */
+      border-radius: 50%;
     }
 
     /* AI 自動掃描按鈕與進度條 */
@@ -223,6 +244,28 @@
       text-align: center;
       font-weight: 600;
     }
+
+    /* 進壘好壞球即時判讀條 */
+    .zone-call-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f1522;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+    .zone-call-badge {
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 0.78rem;
+    }
+    .zone-call-strike { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .zone-call-ball { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .zone-call-empty { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
 
     .speed-hero {
       background: linear-gradient(135deg, #0f172a 0%, #132a24 100%);
@@ -364,7 +407,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 120/240fps 防抖追蹤</span>
+    <span class="badge">AI 測速 ＋ 自動進壘落點</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -401,7 +444,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>支援 240fps 與 120fps 慢動作，斜後方 30-45° 手持即可 AI 自動測速</small>
+      <small>先將白色好球帶框對準本壘板，AI 自動偵測會同步標記進壘紅點</small>
     </div>
 
     <!-- AR 好球帶框 -->
@@ -412,7 +455,8 @@
       <span class="resize-handle" id="resizeHandle"></span>
     </div>
 
-    <div id="clickMarker"></div>
+    <!-- 可手指拖曳微調的進壘落點紅點 -->
+    <div id="clickMarker" title="按住拖曳可微調進壘落點"></div>
   </div>
 
   <!-- AI 自動偵測控制列 -->
@@ -445,7 +489,7 @@
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 <b>120fps / 240fps 通用秘訣：</b>從投手斜後方 30-45° 拍攝，匯入影片後確認上方慢動作規格（240fps 或 120fps），點擊紫色 <b>「🤖 AI 自動偵測」</b> 即可自動鎖定放球幀與進壘幀，再用底部 <code>-1 / +1 格</code> 微調確認。
+    🎯 <b>自動好壞球提示：</b>AI 偵測完成後會自動在好球帶附近標出<b>紅色進壘點</b>；若斜角拍攝有些微視差，可直接<b>用手指按住紅點拖曳微調</b>（或點擊畫面任一處重新落點）。
   </div>
 </div>
 
@@ -465,6 +509,12 @@
         <div class="sub-stat-val" id="flightTimeDisplay">-.--- s (0 格)</div>
       </div>
     </div>
+  </div>
+
+  <!-- 進壘好壞球即時判讀列（牛棚模式顯示） -->
+  <div class="zone-call-bar" id="zoneCallBar">
+    <span style="color:var(--muted); font-weight:600;">📍 本球進壘落點判定：</span>
+    <span class="zone-call-badge zone-call-empty" id="zoneCallBadge">尚未標記（可 AI 自動標記或點擊畫面）</span>
   </div>
 
   <div class="speed-guard-alert hidden" id="speedGuardAlert">
@@ -616,11 +666,12 @@
   let selectedPitchType = '四縫線直球';
   let selectedPitchColor = '#ef4444';
   let lastClickNormalized = null;
+  let markerPixelPos = null; // 紀錄目前紅點在 videoContainer 上的座標 { x, y }
   let recommendedFpsTarget = '120|stretched';
   let hasAbnormalSpeed = false;
   let currentVideoFile = null;
   let isScanningAI = false;
-  let preferredSloMoFps = 240; // 240 或 120
+  let preferredSloMoFps = 240;
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -705,6 +756,15 @@
     return currentMode === 'bullpen' ? '進壘幀' : '觸網幀';
   }
 
+  function resetStrikeZoneMarker() {
+    lastClickNormalized = null;
+    markerPixelPos = null;
+    clickMarker.style.display = 'none';
+    const badge = document.getElementById('zoneCallBadge');
+    badge.className = 'zone-call-badge zone-call-empty';
+    badge.textContent = '尚未標記（可 AI 自動標記或點擊畫面）';
+  }
+
   function loadVideoFile(file, sourceType) {
     if (!file) return;
 
@@ -725,15 +785,14 @@
 
     startTime = null;
     endTime = null;
-    lastClickNormalized = null;
-    clickMarker.style.display = 'none';
+    resetStrikeZoneMarker();
     updateTimeDisplays();
     recalculate();
 
     const modeDesc = sourceType === 'camera'
       ? '已自動切為「60fps 一般流暢」'
       : `已自動設為「${preferredSloMoFps}fps 慢動作」`;
-    showToast(`影片已載入（${modeDesc}）！可點擊「🤖 AI 自動偵測」或手動鎖定放球與${getEndPointNoun()}`);
+    showToast(`影片已載入（${modeDesc}）！先將好球帶框對準本壘板，再點「🤖 AI 自動偵測」`);
 
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
@@ -773,6 +832,79 @@
   }
 
   // =========================================================================
+  // 進壘紅點標記與好壞球判定（支援 AI 自動映射 + 手指拖曳微調）
+  // =========================================================================
+  function setStrikeZoneMarkerAtContainerCoords(containerX, containerY, isAuto = false) {
+    if (currentMode !== 'bullpen' || !video.src) return null;
+
+    const containerRect = videoContainer.getBoundingClientRect();
+    const clampedX = Math.max(0, Math.min(containerRect.width, containerX));
+    const clampedY = Math.max(0, Math.min(containerRect.height, containerY));
+
+    markerPixelPos = { x: clampedX, y: clampedY };
+    clickMarker.style.left = `${clampedX}px`;
+    clickMarker.style.top = `${clampedY}px`;
+    clickMarker.style.display = 'block';
+
+    return evaluateStrikeZoneAtCoords(clampedX, clampedY, isAuto);
+  }
+
+  function evaluateStrikeZoneAtCoords(containerX, containerY, isAuto = false) {
+    if (currentMode !== 'bullpen' || !markerPixelPos) return null;
+    const containerRect = videoContainer.getBoundingClientRect();
+    const zoneRect = overlay.getBoundingClientRect();
+    if (zoneRect.width <= 0 || zoneRect.height <= 0) return null;
+
+    const zoneCenterX = (zoneRect.left - containerRect.left) + zoneRect.width / 2;
+    const zoneCenterY = (zoneRect.top - containerRect.top) + zoneRect.height / 2;
+    const normX = (containerX - zoneCenterX) / (zoneRect.width / 2);
+    const normY = (containerY - zoneCenterY) / (zoneRect.height / 2);
+
+    const isStrike = Math.abs(normX) <= 1.05 && Math.abs(normY) <= 1.05;
+    const hLabel = normX < -0.33 ? '左側' : (normX > 0.33 ? '右側' : '紅中');
+    const vLabel = normY < -0.33 ? '偏高' : (normY > 0.33 ? '偏低' : '腰帶');
+    const zoneLabel = isStrike ? `好球 (${vLabel}${hLabel})` : `壞球 (${vLabel}${hLabel})`;
+
+    lastClickNormalized = {
+      x: Number(normX.toFixed(2)),
+      y: Number(normY.toFixed(2)),
+      isStrike,
+      zoneLabel
+    };
+
+    const badge = document.getElementById('zoneCallBadge');
+    badge.className = `zone-call-badge ${isStrike ? 'zone-call-strike' : 'zone-call-ball'}`;
+    badge.textContent = `${isAuto ? '🤖 AI 預判：' : ''}${zoneLabel}`;
+
+    return lastClickNormalized;
+  }
+
+  // 將離屏追蹤畫布的球體座標映射到 videoContainer 的實際顯示座標（精準處理 object-fit: contain 黑邊）
+  function mapProcCoordToContainer(procX, procY, procW, procH) {
+    const containerRect = videoContainer.getBoundingClientRect();
+    const cw = containerRect.width;
+    const ch = containerRect.height;
+    const vidRatio = (video.videoWidth || procW) / (video.videoHeight || procH);
+    const boxRatio = cw / ch;
+
+    let renderW = cw, renderH = ch, offsetX = 0, offsetY = 0;
+    if (vidRatio > boxRatio) {
+      renderW = cw;
+      renderH = cw / vidRatio;
+      offsetY = (ch - renderH) / 2;
+    } else {
+      renderH = ch;
+      renderW = ch * vidRatio;
+      offsetX = (cw - renderW) / 2;
+    }
+
+    return {
+      x: offsetX + (procX / procW) * renderW,
+      y: offsetY + (procY / procH) * renderH
+    };
+  }
+
+  // =========================================================================
   // AI 電子防抖背景對齊 ＋ 240fps / 120fps 自適應白色高速球體軌跡追蹤引擎
   // =========================================================================
   function seekToExact(timeSec) {
@@ -790,7 +922,6 @@
     });
   }
 
-  // 計算兩影格邊緣背景的全域位移 (dx, dy)，補償手持拍攝晃動
   function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
     const marginX = Math.floor(w * 0.14);
     const marginY = Math.floor(h * 0.16);
@@ -822,12 +953,10 @@
     return { dx: bestDx, dy: bestDy };
   }
 
-  // 依幀率自適應調整白色球體特徵門檻（120fps 允許較長動態殘影與較低峰值亮度）
   function extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, w, h, fpsScale) {
     const pad = Math.ceil(7 * fpsScale);
     const mask = new Uint8Array(w * h);
 
-    // 120fps 單格曝光較長，白色球體被拉長後亮度略微稀釋，適度放寬亮度門檻
     const lumaThresh = fpsScale >= 1.8 ? 138 : 148;
     const diffThresh = fpsScale >= 1.8 ? 22 : 26;
 
@@ -925,7 +1054,6 @@
 
     try {
       const { fps } = getFpsConfig();
-      // 基準為 240fps；當使用 120fps 時 fpsScale = 2.0，自動放大單格位移與搜尋範圍
       const fpsScale = Math.max(1, 240 / Math.max(60, fps));
       const maxHandshakeShift = Math.min(10, Math.round(6 * Math.sqrt(fpsScale)));
 
@@ -976,7 +1104,6 @@
         }
       }
 
-      // 依幀率自適應設定軌跡追蹤速度與線性誤差容許值
       const minStepX = 1.1 * Math.sqrt(fpsScale);
       const maxSpeedPx = 28 * fpsScale;
       const maxPredErr = 6.5 * Math.sqrt(fpsScale);
@@ -1063,11 +1190,26 @@
         drawDetectedTrajectory(bestTrack, procW, procH);
         await seekToExact(endTime);
 
+        // 標準牛棚模式下，自動將進壘落點紅點標記到 AR 好球帶框並判定好壞球
+        let zoneCallText = '';
+        if (currentMode === 'bullpen') {
+          overlay.classList.remove('hidden');
+          document.getElementById('toggleOverlayBtn').textContent = '隱藏好球帶';
+
+          // 取軌跡倒數第 2 點（較接近通過本壘板瞬間，減少進手套深度視差）
+          const plateIdx = Math.max(0, bestTrack.length - 2);
+          const platePt = bestTrack[plateIdx];
+          const mapped = mapProcCoordToContainer(platePt.x, platePt.y, procW, procH);
+          const zoneRes = setStrikeZoneMarkerAtContainerCoords(mapped.x, mapped.y, true);
+          if (zoneRes) {
+            zoneCallText = `｜預判：${zoneRes.zoneLabel}（可拖曳紅點微調）`;
+          }
+        }
+
         if (res) {
-          const tip120 = fps === 120 ? '（120fps 建議按「檢視」微調 ±1 格更精準）' : '';
-          showToast(`🤖 AI 自動偵測完成（追蹤 ${bestTrack.length} 格）！初速 ${res.releaseKmh} km/h ${tip120}`);
+          showToast(`🤖 AI 偵測完成！初速 ${res.releaseKmh} km/h${zoneCallText}`);
         } else {
-          showToast(`🤖 AI 已鎖定時間點，請確認距離與幀率設定是否正確`);
+          showToast(`🤖 AI 已鎖定時間點，請確認距離與幀率設定`);
         }
       } else {
         alert(
@@ -1300,9 +1442,14 @@
     document.getElementById('toggleOverlayBtn').classList.toggle('hidden', !isBullpen);
     document.getElementById('bullpenHint').classList.toggle('hidden', !isBullpen);
     document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
+    document.getElementById('zoneCallBar').classList.toggle('hidden', !isBullpen);
 
     overlay.classList.toggle('hidden', !(isBullpen && video.src));
-    if (!isBullpen) clickMarker.style.display = 'none';
+    if (!isBullpen) {
+      clickMarker.style.display = 'none';
+    } else if (markerPixelPos) {
+      clickMarker.style.display = 'block';
+    }
 
     document.getElementById('heroSpeedLabel').textContent = isBullpen
       ? '估算出手初速（對齊測速槍標準）'
@@ -1457,14 +1604,47 @@
     });
   });
 
-  // 好球帶框觸控拖曳與縮放
-  let isDragging = false, isResizing = false, dragOffsetX = 0, dragOffsetY = 0;
+  // =========================================================================
+  // 好球帶框與進壘落點紅點的觸控拖曳互動
+  // =========================================================================
+  let isDraggingZone = false, isResizingZone = false, isDraggingMarker = false;
+  let dragOffsetX = 0, dragOffsetY = 0;
 
+  // 1. 拖曳進壘紅點微調
+  clickMarker.addEventListener('pointerdown', (e) => {
+    if (currentMode !== 'bullpen' || !video.src) return;
+    isDraggingMarker = true;
+    clickMarker.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+    e.preventDefault();
+  });
+
+  clickMarker.addEventListener('pointermove', (e) => {
+    if (!isDraggingMarker) return;
+    const containerRect = videoContainer.getBoundingClientRect();
+    const x = e.clientX - containerRect.left;
+    const y = e.clientY - containerRect.top;
+    const zoneRes = setStrikeZoneMarkerAtContainerCoords(x, y, false);
+    if (zoneRes) {
+      showToast(`🎯 已微調落點：${zoneRes.zoneLabel}`);
+    }
+    e.stopPropagation();
+  });
+
+  clickMarker.addEventListener('pointerup', (e) => {
+    if (isDraggingMarker) {
+      isDraggingMarker = false;
+      clickMarker.releasePointerCapture(e.pointerId);
+      e.stopPropagation();
+    }
+  });
+
+  // 2. 拖曳 / 縮放 AR 好球帶框
   overlay.addEventListener('pointerdown', (e) => {
     if (e.target.id === 'resizeHandle') {
-      isResizing = true;
+      isResizingZone = true;
     } else {
-      isDragging = true;
+      isDraggingZone = true;
       const rect = overlay.getBoundingClientRect();
       dragOffsetX = e.clientX - rect.left;
       dragOffsetY = e.clientY - rect.top;
@@ -1473,57 +1653,53 @@
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (!isDragging && !isResizing) return;
+    if (!isDraggingZone && !isResizingZone) return;
     const containerRect = videoContainer.getBoundingClientRect();
     const elRect = overlay.getBoundingClientRect();
 
-    if (isDragging) {
+    if (isDraggingZone) {
       let newLeft = ((e.clientX - containerRect.left - dragOffsetX) / containerRect.width) * 100;
       let newTop = ((e.clientY - containerRect.top - dragOffsetY) / containerRect.height) * 100;
       newLeft = Math.max(0, Math.min(100 - (elRect.width / containerRect.width) * 100, newLeft));
       newTop = Math.max(0, Math.min(100 - (elRect.height / containerRect.height) * 100, newTop));
       overlay.style.left = `${newLeft}%`;
       overlay.style.top = `${newTop}%`;
-    } else if (isResizing) {
+    } else if (isResizingZone) {
       let newWidth = ((e.clientX - elRect.left) / containerRect.width) * 100;
       let newHeight = ((e.clientY - elRect.top) / containerRect.height) * 100;
       overlay.style.width = `${Math.max(12, Math.min(85, newWidth))}%`;
       overlay.style.height = `${Math.max(15, Math.min(85, newHeight))}%`;
     }
+
+    // 移動好球帶框時，若已有標記紅點則即時重算好壞球
+    if (markerPixelPos) {
+      evaluateStrikeZoneAtCoords(markerPixelPos.x, markerPixelPos.y, false);
+    }
   });
 
   window.addEventListener('pointerup', () => {
-    isDragging = false;
-    isResizing = false;
+    isDraggingZone = false;
+    isResizingZone = false;
   });
 
+  // 3. 點擊畫面任一處直接設定/移動進壘紅點
   videoContainer.addEventListener('click', (e) => {
-    if (currentMode !== 'bullpen' || !video.src || e.target.id === 'resizeHandle') return;
+    if (
+      currentMode !== 'bullpen' ||
+      !video.src ||
+      e.target.id === 'resizeHandle' ||
+      e.target.id === 'clickMarker'
+    ) {
+      return;
+    }
 
     const containerRect = videoContainer.getBoundingClientRect();
-    const zoneRect = overlay.getBoundingClientRect();
     const clickX = e.clientX - containerRect.left;
     const clickY = e.clientY - containerRect.top;
-
-    clickMarker.style.left = `${clickX}px`;
-    clickMarker.style.top = `${clickY}px`;
-    clickMarker.style.display = 'block';
-
-    const zoneCenterX = (zoneRect.left - containerRect.left) + zoneRect.width / 2;
-    const zoneCenterY = (zoneRect.top - containerRect.top) + zoneRect.height / 2;
-    const normX = (clickX - zoneCenterX) / (zoneRect.width / 2);
-    const normY = (clickY - zoneCenterY) / (zoneRect.height / 2);
-
-    const isStrike = Math.abs(normX) <= 1.05 && Math.abs(normY) <= 1.05;
-    const hLabel = normX < -0.33 ? '左側' : (normX > 0.33 ? '右側' : '紅中');
-    const vLabel = normY < -0.33 ? '偏高' : (normY > 0.33 ? '偏低' : '腰帶');
-
-    lastClickNormalized = {
-      x: Number(normX.toFixed(2)),
-      y: Number(normY.toFixed(2)),
-      isStrike,
-      zoneLabel: isStrike ? `好球 (${vLabel}${hLabel})` : `壞球 (${vLabel}${hLabel})`
-    };
+    const zoneRes = setStrikeZoneMarkerAtContainerCoords(clickX, clickY, false);
+    if (zoneRes) {
+      showToast(`📍 已標記落點：${zoneRes.zoneLabel}（可按住紅點拖曳微調）`);
+    }
   });
 
   function toggleOverlayVisibility() {
@@ -1559,6 +1735,7 @@
     localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
     renderRecords();
     drawZoneCanvas();
+    showToast(`✅ 已儲存第 ${records.length} 球（${record.pitchType} ${record.releaseKmh} km/h）！`);
   }
 
   function deleteRecord(id) {
