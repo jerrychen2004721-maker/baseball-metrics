@@ -29,7 +29,7 @@
     body {
       background: var(--bg);
       color: var(--text);
-      padding: 10px 10px calc(150px + var(--safe-bottom)) 10px;
+      padding: 10px 10px calc(176px + var(--safe-bottom)) 10px;
       max-width: 680px;
       margin: 0 auto;
       line-height: 1.4;
@@ -169,7 +169,7 @@
     }
     .pitch-chip.active { border-color: #fff; color: #fff; background: #26334d; }
 
-    .param-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+    .param-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
     .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
     .field input, .field select {
       width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 9px;
@@ -194,40 +194,82 @@
     .tag-strike { color: var(--accent); font-weight: 700; }
     .tag-ball { color: var(--warning); font-weight: 700; }
 
-    /* 底部固定雙鍵即時捕捉控制列 */
+    /* 底部固定雙鍵即時捕捉與獨立微調控制列 */
     .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(15, 21, 34, 0.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 21, 34, 0.98); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid var(--card-border); padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
-      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.6);
     }
     .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
     .dock-step-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 6px; }
     .dock-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .dock-btn {
-      min-height: 44px; border-radius: 10px; border: 1px solid var(--card-border);
-      background: #1e293b; color: var(--text); font-weight: 800; font-size: 0.86rem;
+      min-height: 40px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: #1e293b; color: var(--text); font-weight: 800; font-size: 0.84rem;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       line-height: 1.15; cursor: pointer; user-select: none;
     }
     .dock-btn:active { transform: scale(0.96); background: #2d3b52; }
-    .dock-btn small { font-family: monospace; font-size: 0.74rem; color: #e2e8f0; font-weight: 700; margin-top: 2px; }
 
-    .dock-mark-start {
-      min-height: 54px;
+    .mark-card {
+      border-radius: 11px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .mark-card-start {
       border: 1.5px solid #3b82f6;
-      background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(59, 130, 246, 0.2));
-      font-size: 0.94rem;
+      background: rgba(37, 99, 235, 0.16);
     }
-    .dock-mark-end {
-      min-height: 54px;
+    .mark-card-end {
       border: 1.5px solid #10b981;
-      background: linear-gradient(135deg, rgba(5, 150, 105, 0.35), rgba(16, 185, 129, 0.2));
-      font-size: 0.94rem;
+      background: rgba(5, 150, 105, 0.16);
     }
-    .dock-active-edit {
-      box-shadow: 0 0 0 2px #fff inset;
+    .mark-main-btn {
+      width: 100%;
+      min-height: 44px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      cursor: pointer;
     }
+    .mark-main-btn:active { transform: scale(0.97); }
+    .mark-main-btn small {
+      font-family: monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-top: 2px;
+      opacity: 0.95;
+    }
+    .mark-card-start .mark-main-btn { background: rgba(37, 99, 235, 0.45); }
+    .mark-card-end .mark-main-btn { background: rgba(5, 150, 105, 0.45); }
+
+    .mark-nudge-row {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      gap: 4px;
+    }
+    .nudge-btn {
+      min-height: 26px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.75);
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nudge-btn:active { background: rgba(255, 255, 255, 0.2); }
+    .nudge-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
     .hidden { display: none !important; }
   </style>
@@ -237,11 +279,11 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">慢動作雙鍵即時測速</span>
+    <span class="badge">慢動作獨立鎖定測速</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
-    <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">短距對網 (3.0m)</button>
+    <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">短距對網 (後腳 5.0m)</button>
   </div>
 </header>
 
@@ -264,7 +306,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>系統會依拍攝或匯入來源自動切換 60fps / 240fps 基準</small>
+      <small>已鎖定的放球幀不會因按「+1 格」尋找進壘/觸網幀而跑掉</small>
     </div>
 
     <!-- AR 好球帶框 -->
@@ -292,7 +334,7 @@
   </div>
 
   <div id="bullpenHint" style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    ⚡ <b>3 秒快捷流程：</b>按 <b>▶ 播放</b> → 看到球離手點 <b>「1️⃣ 設為放球幀」</b>（影片繼續慢放）→ 看到進手套點 <b>「2️⃣ 設為進壘幀」</b>（自動暫停出速，可用 <code>-1/+1 格</code> 微調）。
+    🔒 <b>防跑位設計：</b>設定「1️⃣ 設為放球幀」後時間即自動鎖定，按上方 <code>⏮ -1 格</code> / <code>+1 格 ⏭</code> 只會移動影片畫面，不會改動已鎖定的時間；若要微調某一點，請按該卡片下方的 <code>-1</code> / <code>+1</code>。
   </div>
 </div>
 
@@ -344,6 +386,10 @@
       <label for="pitcherHeight">選手身高 (cm)</label>
       <input type="number" id="pitcherHeight" value="178" min="120" max="220" inputmode="numeric" oninput="recalculate()" />
     </div>
+    <div class="field hidden" id="netDistField">
+      <label for="netBackFootDist">後腳距網 (m)</label>
+      <input type="number" id="netBackFootDist" value="5.0" min="3.0" max="15.0" step="0.1" inputmode="decimal" oninput="recalculate()" />
+    </div>
     <div class="field">
       <label for="fpsSelect">幀率 / 時間軸模式</label>
       <select id="fpsSelect" onchange="recalculate()">
@@ -356,7 +402,7 @@
     </div>
   </div>
   <div class="info-pill" id="distanceSummary">
-    成棒標準 <b>18.44m</b> − 跨步延伸 <b>1.69m</b> = 實際飛行 <b>16.75m</b>
+    成棒標準 <b>18.44m</b> − 放球延伸 <b>1.69m</b> = 實際飛行 <b>16.75m</b>
   </div>
 </div>
 
@@ -411,23 +457,41 @@
   </div>
 </div>
 
-<!-- 底部固定單手拇指操作列 -->
+<!-- 底部固定操作列：上方純瀏覽影格，下方各自獨立設定與微調 -->
 <div class="bottom-dock">
   <div class="dock-inner">
     <div class="dock-step-row">
-      <button class="dock-btn" onclick="stepFrame(-1)">⏮ -1 格</button>
+      <button class="dock-btn" onclick="stepVideoOnly(-1)">⏮ 上一格</button>
       <button class="dock-btn" id="playPauseBtn" onclick="togglePlay()">▶ 播放</button>
-      <button class="dock-btn" onclick="stepFrame(1)">+1 格 ⏭</button>
+      <button class="dock-btn" onclick="stepVideoOnly(1)">下一格 ⏭</button>
     </div>
+
     <div class="dock-mark-row">
-      <button class="dock-btn dock-mark-start" id="btnDockStart" onclick="markStart()">
-        <span>1️⃣ 設為放球幀</span>
-        <small id="startTimeDisplay">--.--- s</small>
-      </button>
-      <button class="dock-btn dock-mark-end" id="btnDockEnd" onclick="markEnd()">
-        <span id="endPointLabel">2️⃣ 設為進壘幀</span>
-        <small id="endTimeDisplay">--.--- s</small>
-      </button>
+      <!-- 1️⃣ 放球幀獨立設定卡片 -->
+      <div class="mark-card mark-card-start">
+        <button type="button" class="mark-main-btn" onclick="markStart()">
+          <span id="startBtnTitle">1️⃣ 設為放球幀</span>
+          <small id="startTimeDisplay">--.--- s (未設定)</small>
+        </button>
+        <div class="mark-nudge-row">
+          <button type="button" class="nudge-btn" id="btnNudgeStartPrev" onclick="nudgeMark('start', -1)" disabled>-1 格</button>
+          <button type="button" class="nudge-btn" id="btnJumpStart" onclick="jumpToMark('start')" disabled>檢視</button>
+          <button type="button" class="nudge-btn" id="btnNudgeStartNext" onclick="nudgeMark('start', 1)" disabled>+1 格</button>
+        </div>
+      </div>
+
+      <!-- 2️⃣ 進壘幀 / 觸網幀獨立設定卡片 -->
+      <div class="mark-card mark-card-end">
+        <button type="button" class="mark-main-btn" onclick="markEnd()">
+          <span id="endPointLabel">2️⃣ 設為進壘幀</span>
+          <small id="endTimeDisplay">--.--- s (未設定)</small>
+        </button>
+        <div class="mark-nudge-row">
+          <button type="button" class="nudge-btn" id="btnNudgeEndPrev" onclick="nudgeMark('end', -1)" disabled>-1 格</button>
+          <button type="button" class="nudge-btn" id="btnJumpEnd" onclick="jumpToMark('end')" disabled>檢視</button>
+          <button type="button" class="nudge-btn" id="btnNudgeEndNext" onclick="nudgeMark('end', 1)" disabled>+1 格</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -443,7 +507,6 @@
   let recommendedFpsTarget = '60|real';
   let hasAbnormalSpeed = false;
   let currentVideoFile = null;
-  let activeEditTarget = null; // 'start' | 'end' | null
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -459,6 +522,7 @@
     recalculate();
     renderRecords();
     drawZoneCanvas();
+    updateTimeDisplays();
   });
 
   video.addEventListener('loadedmetadata', () => {
@@ -479,8 +543,6 @@
 
   function scrubVideo(val) {
     if (!video.duration) return;
-    activeEditTarget = null;
-    updateActiveDockHighlight();
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     video.currentTime = (val / 1000) * video.duration;
@@ -492,10 +554,13 @@
     el.classList.remove('hidden');
   }
 
+  function getEndPointNoun() {
+    return currentMode === 'bullpen' ? '進壘幀' : '觸網幀';
+  }
+
   function loadVideoFile(file, sourceType) {
     if (!file) return;
 
-    // 依來源自動設定對應幀率基準
     if (sourceType === 'camera') {
       fpsSelect.value = '60|real';
     } else if (sourceType === 'album') {
@@ -511,17 +576,15 @@
 
     startTime = null;
     endTime = null;
-    activeEditTarget = null;
     lastClickNormalized = null;
     clickMarker.style.display = 'none';
-    updateActiveDockHighlight();
     updateTimeDisplays();
     recalculate();
 
     const modeDesc = sourceType === 'camera'
       ? '已自動切為「60fps 一般流暢」'
       : '已自動切回「240fps 慢動作」';
-    showToast(`影片已載入（${modeDesc}）！按「▶ 播放」並點擊「1️⃣ 設為放球幀」`);
+    showToast(`影片已載入（${modeDesc}）！請找到放球瞬間後點擊「1️⃣ 設為放球幀」`);
 
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
@@ -529,7 +592,6 @@
     }
   }
 
-  // 點擊「🎥 拍攝投球影片」時立即切為 60fps 一般流暢
   document.getElementById('labelCameraShoot').addEventListener('click', () => {
     fpsSelect.value = '60|real';
     recalculate();
@@ -539,7 +601,6 @@
     e.target.value = '';
   });
 
-  // 點擊「📂 匯入相簿影片」時立即切回 240fps 慢動作
   document.getElementById('labelAlbumImport').addEventListener('click', () => {
     fpsSelect.value = '240|stretched';
     recalculate();
@@ -560,71 +621,121 @@
     return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
   }
 
-  function updateActiveDockHighlight() {
-    document.getElementById('btnDockStart').classList.toggle('dock-active-edit', activeEditTarget === 'start');
-    document.getElementById('btnDockEnd').classList.toggle('dock-active-edit', activeEditTarget === 'end');
+  // 純粹移動影片「上一格 / 下一格」，絕對不會連動修改已鎖定的放球幀或進壘/觸網幀
+  function stepVideoOnly(direction) {
+    if (!video.src) return;
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    const stepSeconds = getStepSeconds();
+    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
+    video.currentTime = snapToFrameGrid(nextTime);
   }
 
+  // 設定放球幀（獨立鎖定）
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
-    const snapped = snapToFrameGrid(video.currentTime);
-    if (!video.paused) {
-      startTime = snapped;
-      activeEditTarget = 'start';
-      updateTimeDisplays();
-      updateActiveDockHighlight();
-      recalculate();
-      showToast(`✅ 已捕捉放球幀 (${startTime.toFixed(3)}s)，繼續觀看並點擊「2️⃣ 設為進壘幀」！`);
-      return;
-    }
-
-    startTime = snapped;
-    activeEditTarget = 'start';
+    startTime = snapToFrameGrid(video.currentTime);
     updateTimeDisplays();
-    updateActiveDockHighlight();
-    recalculate();
-    showToast(`🎯 已鎖定放球幀 (${startTime.toFixed(3)}s)，可直接按 ⏮ -1 格 / +1 格 微調`);
+    const res = recalculate();
+
+    if (video.paused) {
+      showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，可安心按「下一格 ⏭」尋找${getEndPointNoun()}`);
+    } else {
+      showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，看到球到位時點擊「2️⃣ 設為${getEndPointNoun()}」`);
+    }
+    if (res) {
+      showToast(`🔥 已更新放球幀 (${startTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
+    }
   }
 
+  // 設定進壘幀 / 觸網幀（獨立鎖定）
   function markEnd() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
-    const snapped = snapToFrameGrid(video.currentTime);
-    endTime = snapped;
-    activeEditTarget = 'end';
-
+    endTime = snapToFrameGrid(video.currentTime);
     if (!video.paused) {
       video.pause();
       document.getElementById('playPauseBtn').textContent = '▶ 播放';
     }
 
     updateTimeDisplays();
-    updateActiveDockHighlight();
     const res = recalculate();
+    const noun = getEndPointNoun();
+
     if (res) {
-      showToast(`🔥 測速完成！初速 ${res.releaseKmh} km/h（可用 ⏮ -1 格 / +1 格 微調進壘幀）`);
+      showToast(`🔒 已鎖定${noun} (${endTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
     } else {
-      showToast(`✅ 已設定進壘幀 (${endTime.toFixed(3)}s)，請確認放球幀位置`);
+      showToast(`🔒 已鎖定${noun} (${endTime.toFixed(3)}s)，請確認「1️⃣ 放球幀」是否已設定且早於${noun}`);
     }
   }
 
-  function stepFrame(direction) {
+  // 專屬單格微調按鈕（只在明確點擊該卡片下的 -1 / +1 格時微調，並自動將畫面帶到該格確認）
+  function nudgeMark(which, direction) {
+    if (!video.src) return;
+    const step = getStepSeconds();
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+
+    if (which === 'start' && startTime !== null) {
+      startTime = snapToFrameGrid(startTime + direction * step);
+      video.currentTime = startTime;
+      updateTimeDisplays();
+      const res = recalculate();
+      showToast(`🎯 已微調放球幀至 ${startTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+    } else if (which === 'end' && endTime !== null) {
+      endTime = snapToFrameGrid(endTime + direction * step);
+      video.currentTime = endTime;
+      updateTimeDisplays();
+      const res = recalculate();
+      showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+    }
+  }
+
+  // 點擊「檢視」直接跳回該已鎖定影格檢查畫面
+  function jumpToMark(which) {
     if (!video.src) return;
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    const stepSeconds = getStepSeconds();
-    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
-    video.currentTime = nextTime;
 
-    if (activeEditTarget === 'start') {
-      startTime = snapToFrameGrid(nextTime);
-      updateTimeDisplays();
-      recalculate();
-    } else if (activeEditTarget === 'end') {
-      endTime = snapToFrameGrid(nextTime);
-      updateTimeDisplays();
-      recalculate();
+    if (which === 'start' && startTime !== null) {
+      video.currentTime = startTime;
+      showToast(`👁 正在檢視已鎖定的放球幀 (${startTime.toFixed(3)}s)`);
+    } else if (which === 'end' && endTime !== null) {
+      video.currentTime = endTime;
+      showToast(`👁 正在檢視已鎖定的${getEndPointNoun()} (${endTime.toFixed(3)}s)`);
+    }
+  }
+
+  function updateTimeDisplays() {
+    const noun = getEndPointNoun();
+
+    if (startTime !== null) {
+      document.getElementById('startBtnTitle').textContent = '1️⃣ 更新放球幀';
+      document.getElementById('startTimeDisplay').textContent = `🔒 ${startTime.toFixed(3)} s`;
+      document.getElementById('btnNudgeStartPrev').disabled = false;
+      document.getElementById('btnJumpStart').disabled = false;
+      document.getElementById('btnNudgeStartNext').disabled = false;
+    } else {
+      document.getElementById('startBtnTitle').textContent = '1️⃣ 設為放球幀';
+      document.getElementById('startTimeDisplay').textContent = '--.--- s (未設定)';
+      document.getElementById('btnNudgeStartPrev').disabled = true;
+      document.getElementById('btnJumpStart').disabled = true;
+      document.getElementById('btnNudgeStartNext').disabled = true;
+    }
+
+    if (endTime !== null) {
+      document.getElementById('endPointLabel').textContent = `2️⃣ 更新${noun}`;
+      document.getElementById('endTimeDisplay').textContent = `🔒 ${endTime.toFixed(3)} s`;
+      document.getElementById('btnNudgeEndPrev').disabled = false;
+      document.getElementById('btnJumpEnd').disabled = false;
+      document.getElementById('btnNudgeEndNext').disabled = false;
+    } else {
+      document.getElementById('endPointLabel').textContent = `2️⃣ 設為${noun}`;
+      document.getElementById('endTimeDisplay').textContent = '--.--- s (未設定)';
+      document.getElementById('btnNudgeEndPrev').disabled = true;
+      document.getElementById('btnJumpEnd').disabled = true;
+      document.getElementById('btnNudgeEndNext').disabled = true;
     }
   }
 
@@ -665,22 +776,15 @@
         const step = getStepSeconds();
         endTime = snapToFrameGrid(peakTime - step);
         video.currentTime = endTime;
-        activeEditTarget = 'end';
         updateTimeDisplays();
-        updateActiveDockHighlight();
         recalculate();
-        showToast(`🔊 已依撞擊聲波鎖定進壘幀 (${endTime.toFixed(3)}s)`);
+        showToast(`🔊 已依撞擊聲波鎖定${getEndPointNoun()} (${endTime.toFixed(3)}s)`);
       } else {
-        alert('這支影片沒有偵測到明顯的手套/網子撞擊聲（慢動作錄影通常無收音），請直接手動定格進壘幀。');
+        alert(`這支影片沒有偵測到明顯的撞擊聲（慢動作錄影通常無收音），請直接手動鎖定${getEndPointNoun()}。`);
       }
     } catch (e) {
-      alert('無法解析此影片音軌，請直接手動定格進壘幀。');
+      alert(`無法解析此影片音軌，請直接手動鎖定${getEndPointNoun()}。`);
     }
-  }
-
-  function updateTimeDisplays() {
-    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `${startTime.toFixed(3)} s` : '--.--- s';
-    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `${endTime.toFixed(3)} s` : '--.--- s';
   }
 
   // =========================================================================
@@ -692,7 +796,8 @@
     document.getElementById('btnModeNet').classList.toggle('active', mode === 'net');
 
     const isBullpen = mode === 'bullpen';
-    document.getElementById('heightField').classList.toggle('hidden', !isBullpen);
+    document.getElementById('heightField').classList.remove('hidden');
+    document.getElementById('netDistField').classList.toggle('hidden', isBullpen);
     document.getElementById('toggleOverlayBtn').classList.toggle('hidden', !isBullpen);
     document.getElementById('bullpenHint').classList.toggle('hidden', !isBullpen);
     document.getElementById('zoneCanvas').classList.toggle('hidden', !isBullpen);
@@ -700,30 +805,33 @@
     overlay.classList.toggle('hidden', !(isBullpen && video.src));
     if (!isBullpen) clickMarker.style.display = 'none';
 
-    document.getElementById('endPointLabel').textContent = isBullpen ? '2️⃣ 設為進壘幀' : '2️⃣ 設為觸網幀';
     document.getElementById('heroSpeedLabel').textContent = isBullpen
       ? '估算出手初速（對齊測速槍標準）'
-      : '短距出手初速（3.0m 實測）';
+      : '短距出手初速（依身高推估放球點）';
     document.getElementById('chartCardTitle').textContent = isBullpen
       ? '📊 進壘落點與訓練統計'
       : '📊 短距對網訓練統計';
 
+    updateTimeDisplays();
     recalculate();
     updateStats();
   }
 
   function getEffectiveDistance() {
-    if (currentMode === 'net') {
-      document.getElementById('distanceSummary').innerHTML =
-        `短距對網模式：固定飛行距離 <b>3.00m</b>（建議使用慢動作 240fps 拍攝）`;
-      return 3.0;
-    }
-
     const heightCm = parseFloat(document.getElementById('pitcherHeight').value) || 178;
     const extensionM = (heightCm / 100) * 0.95;
+
+    if (currentMode === 'net') {
+      const backFootDist = parseFloat(document.getElementById('netBackFootDist').value) || 5.0;
+      const actualDist = Math.max(1.2, backFootDist - extensionM);
+      document.getElementById('distanceSummary').innerHTML =
+        `後腳距網 <b>${backFootDist.toFixed(2)}m</b> − 放球延伸 <b>${extensionM.toFixed(2)}m</b> = 實際飛行 <b>${actualDist.toFixed(2)}m</b>`;
+      return actualDist;
+    }
+
     const actualDist = Math.max(10, 18.44 - extensionM);
     document.getElementById('distanceSummary').innerHTML =
-      `成棒標準 <b>18.44m</b> − 跨步延伸 <b>${extensionM.toFixed(2)}m</b> = 實際飛行 <b>${actualDist.toFixed(2)}m</b>`;
+      `成棒標準 <b>18.44m</b> − 放球延伸 <b>${extensionM.toFixed(2)}m</b> = 實際飛行 <b>${actualDist.toFixed(2)}m</b>`;
     return actualDist;
   }
 
@@ -921,7 +1029,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert('請先設定「1️⃣ 放球幀」與「2️⃣ 進壘幀」！');
+      return alert(`請先設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
@@ -929,9 +1037,10 @@
       if (!proceed) return;
     }
 
+    const backFootDist = parseFloat(document.getElementById('netBackFootDist').value) || 5.0;
     const record = {
       id: Date.now(),
-      mode: currentMode === 'bullpen' ? '牛棚 18.44m' : '短距 3.0m',
+      mode: currentMode === 'bullpen' ? '牛棚 18.44m' : `對網後腳 ${backFootDist}m`,
       modeKey: currentMode,
       pitchType: selectedPitchType,
       color: selectedPitchColor,
