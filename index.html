@@ -76,9 +76,10 @@
     .camera-cta-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 10px; }
     .cta-btn {
       min-height: 46px; border-radius: 11px; font-size: 0.92rem; font-weight: 800;
-      display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
-      border: 1px solid transparent; user-select: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer;
+      border: 1px solid transparent; user-select: none; line-height: 1.2;
     }
+    .cta-btn small { font-size: 0.68rem; font-weight: 600; opacity: 0.85; }
     .cta-btn:active { transform: scale(0.98); }
     .cta-shoot { background: var(--accent); color: #052e16; }
     .cta-import { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
@@ -246,12 +247,14 @@
 
 <div class="card">
   <div class="camera-cta-grid">
-    <label class="cta-btn cta-shoot">
-      🎥 拍攝投球影片
+    <label class="cta-btn cta-shoot" id="labelCameraShoot">
+      <span>🎥 拍攝投球影片</span>
+      <small>自動設為 60fps 一般流暢</small>
       <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
     </label>
-    <label class="cta-btn cta-import">
-      📂 匯入相簿影片
+    <label class="cta-btn cta-import" id="labelAlbumImport">
+      <span>📂 匯入相簿影片</span>
+      <small>自動設為 240fps 慢動作</small>
       <input type="file" id="videoInput" accept="video/*" style="display:none;" />
     </label>
   </div>
@@ -261,7 +264,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>匯入後按「▶ 播放」，看到放球與進壘時直接點擊下方兩顆大按鈕即可</small>
+      <small>系統會依拍攝或匯入來源自動切換 60fps / 240fps 基準</small>
     </div>
 
     <!-- AR 好球帶框 -->
@@ -419,11 +422,11 @@
     <div class="dock-mark-row">
       <button class="dock-btn dock-mark-start" id="btnDockStart" onclick="markStart()">
         <span>1️⃣ 設為放球幀</span>
-        <small id="startTimeDisplay">--.--- s (點此跳回)</small>
+        <small id="startTimeDisplay">--.--- s</small>
       </button>
       <button class="dock-btn dock-mark-end" id="btnDockEnd" onclick="markEnd()">
         <span id="endPointLabel">2️⃣ 設為進壘幀</span>
-        <small id="endTimeDisplay">--.--- s (點此跳回)</small>
+        <small id="endTimeDisplay">--.--- s</small>
       </button>
     </div>
   </div>
@@ -440,7 +443,7 @@
   let recommendedFpsTarget = '60|real';
   let hasAbnormalSpeed = false;
   let currentVideoFile = null;
-  let activeEditTarget = null; // 'start' | 'end' | null（控制 -1/+1 格微調時自動更新哪一端）
+  let activeEditTarget = null; // 'start' | 'end' | null
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -449,6 +452,7 @@
   const videoScrubber = document.getElementById('videoScrubber');
   const overlay = document.getElementById('strikeZoneOverlay');
   const clickMarker = document.getElementById('clickMarker');
+  const fpsSelect = document.getElementById('fpsSelect');
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
@@ -488,8 +492,16 @@
     el.classList.remove('hidden');
   }
 
-  function loadVideoFile(file) {
+  function loadVideoFile(file, sourceType) {
     if (!file) return;
+
+    // 依來源自動設定對應幀率基準
+    if (sourceType === 'camera') {
+      fpsSelect.value = '60|real';
+    } else if (sourceType === 'album') {
+      fpsSelect.value = '240|stretched';
+    }
+
     currentVideoFile = file;
     const url = URL.createObjectURL(file);
     video.src = url;
@@ -506,7 +518,10 @@
     updateTimeDisplays();
     recalculate();
 
-    showToast('已載入影片！請按「▶ 播放」並在球離手瞬間點擊「1️⃣ 設為放球幀」');
+    const modeDesc = sourceType === 'camera'
+      ? '已自動切為「60fps 一般流暢」'
+      : '已自動切回「240fps 慢動作」';
+    showToast(`影片已載入（${modeDesc}）！按「▶ 播放」並點擊「1️⃣ 設為放球幀」`);
 
     if (currentMode === 'bullpen') {
       overlay.classList.remove('hidden');
@@ -514,8 +529,25 @@
     }
   }
 
-  document.getElementById('cameraCaptureInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
-  document.getElementById('videoInput').addEventListener('change', (e) => loadVideoFile(e.target.files[0]));
+  // 點擊「🎥 拍攝投球影片」時立即切為 60fps 一般流暢
+  document.getElementById('labelCameraShoot').addEventListener('click', () => {
+    fpsSelect.value = '60|real';
+    recalculate();
+  });
+  document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
+    loadVideoFile(e.target.files[0], 'camera');
+    e.target.value = '';
+  });
+
+  // 點擊「📂 匯入相簿影片」時立即切回 240fps 慢動作
+  document.getElementById('labelAlbumImport').addEventListener('click', () => {
+    fpsSelect.value = '240|stretched';
+    recalculate();
+  });
+  document.getElementById('videoInput').addEventListener('change', (e) => {
+    loadVideoFile(e.target.files[0], 'album');
+    e.target.value = '';
+  });
 
   function getStepSeconds() {
     const { fps, timelineMode } = getFpsConfig();
@@ -533,9 +565,6 @@
     document.getElementById('btnDockEnd').classList.toggle('dock-active-edit', activeEditTarget === 'end');
   }
 
-  // 播放中雙鍵即時捕捉邏輯：
-  // 1. 播放中點擊「1️⃣ 設為放球幀」→ 立即記錄放球時間並保持慢動作播放，讓你直接緊接著抓進壘！
-  // 2. 暫停中點擊「1️⃣ 設為放球幀」→ 若目前時間與已設時間不同則更新；若已設過則直接跳回該幀檢視微調。
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
@@ -550,7 +579,6 @@
       return;
     }
 
-    // 暫停狀態：若尚未設定或移動到了新位置，則更新；若位置相同則當作檢視焦點切換
     startTime = snapped;
     activeEditTarget = 'start';
     updateTimeDisplays();
@@ -566,7 +594,6 @@
     endTime = snapped;
     activeEditTarget = 'end';
 
-    // 捕捉進壘瞬間時自動暫停影片，方便立即確認球速與微調
     if (!video.paused) {
       video.pause();
       document.getElementById('playPauseBtn').textContent = '▶ 播放';
@@ -590,7 +617,6 @@
     const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
     video.currentTime = nextTime;
 
-    // 單格微調時，自動同步更新當前正在編輯的「放球幀」或「進壘幀」並即時重算球速
     if (activeEditTarget === 'start') {
       startTime = snapToFrameGrid(nextTime);
       updateTimeDisplays();
@@ -602,9 +628,8 @@
     }
   }
 
-  // 音訊輔助抓進壘聲波（保留唯一最準確的音訊進壘偵測作為選用輔助）
   async function detectAudioEndOnly() {
-    if (!currentVideoFile || !video.duration) return alert('請先匯入投球影片！');
+    if (!currentVideoFile || !video.duration) return alert('請先拍攝或匯入投球影片！');
     try {
       const arrayBuf = await currentVideoFile.arrayBuffer();
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -748,11 +773,11 @@
           '目前設定為「慢動作拉長」，若這支影片是一般手機錄影（非慢動作），請切換為一般錄影模式：';
         document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 60fps 一般錄影';
       } else {
-        recommendedFpsTarget = '60|real';
-        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認幀數與距離！';
+        recommendedFpsTarget = '30|real';
+        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認幀率！';
         document.getElementById('guardDesc').textContent =
-          '兩幀間隔僅 ' + realFlightSeconds.toFixed(3) + ' 秒，請確認影片是否為慢動作或檢查距離設定。';
-        document.getElementById('guardFixBtn').textContent = '🔄 重設為 60fps 一般錄影';
+          '若您的手機一般錄影為 30fps，請切換為 30fps 一般錄影模式：';
+        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 30fps 一般錄影';
       }
     } else if (releaseKmh < 35 && timelineMode === 'real') {
       hasAbnormalSpeed = true;
@@ -777,7 +802,7 @@
   }
 
   function applyRecommendedFps() {
-    document.getElementById('fpsSelect').value = recommendedFpsTarget;
+    fpsSelect.value = recommendedFpsTarget;
     recalculate();
   }
 
@@ -806,7 +831,7 @@
   }
 
   function getFpsConfig() {
-    const [fpsStr, timelineMode] = document.getElementById('fpsSelect').value.split('|');
+    const [fpsStr, timelineMode] = fpsSelect.value.split('|');
     return { fps: parseFloat(fpsStr) || 240, timelineMode };
   }
 
