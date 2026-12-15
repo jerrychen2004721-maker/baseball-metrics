@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 投球測速分析 (流暢優化版)</title>
+  <title>Pitching Lab | 投球測速分析 (精準幀校準版)</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -231,17 +231,6 @@
       font-weight: 600;
     }
 
-    .calibration-tip {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fde68a;
-      padding: 8px 10px;
-      border-radius: 9px;
-      font-size: 0.75rem;
-      margin-top: 8px;
-      line-height: 1.45;
-    }
-
     .speed-hero {
       background: #111c24;
       border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 12px;
@@ -272,11 +261,11 @@
     }
     .pitch-chip.active { border-color: #fff; color: #fff; background: #26334d; }
 
-    .param-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
-    .field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .param-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .field label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
     .field input, .field select {
       width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 9px;
-      border: 1px solid var(--card-border); background: #0f1522; color: var(--text); font-size: 16px; font-weight: 600;
+      border: 1px solid var(--card-border); background: #0f1522; color: var(--text); font-size: 15px; font-weight: 600;
     }
     .info-pill {
       background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
@@ -293,7 +282,6 @@
     th, td { padding: 9px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
 
-    /* 底部固定操作列：移除高耗能毛玻璃並啟用獨立 GPU 圖層，大幅提升滑動與點擊流暢度 */
     .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0;
       background: #0f1522;
@@ -382,7 +370,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">高流暢逐幀測速儀</span>
+    <span class="badge">精準幀校準測速儀</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -420,7 +408,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已優化記憶體與 GPU 合成，滑動與點擊更流暢</small>
+      <small>已修正放球與進壘幀偏早問題，支援偏移格數微調</small>
     </div>
   </div>
 
@@ -457,10 +445,6 @@
   <div class="sub-controls-bar">
     <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">預覽速度: 0.25x</button>
     <button class="btn btn-sm" onclick="clearTrackingOverlay()">清除軌跡線</button>
-  </div>
-
-  <div class="calibration-tip">
-    💡 <b>長影片加速技巧：</b>若影片前面有 10～20 秒投手準備動作，先拉動時間軸到<b>投手剛抬腿前</b>，再點 <b>「⏩ 從目前位置掃描」</b>，只需 2～3 秒就能完成偵測。
   </div>
 </div>
 
@@ -506,7 +490,7 @@
 </div>
 
 <div class="card">
-  <div class="card-title"><span>⚙️ 距離與時間軸參數校正</span></div>
+  <div class="card-title"><span>⚙️ 距離、時間軸與 AI 幀偏移校準</span></div>
   <div class="param-grid">
     <div class="field" id="heightField">
       <label for="pitcherHeight">投手身高 (cm)</label>
@@ -525,6 +509,25 @@
         <option value="120|real">120fps 原速時間軸(1x)</option>
         <option value="60|real">60fps 一般流暢(1x)</option>
         <option value="30|real">30fps 一般錄影/LINE壓縮(1x)</option>
+      </select>
+    </div>
+    <!-- 新增：AI 偵測起終點補償格數，解決放球與進壘視覺偏早問題 -->
+    <div class="field">
+      <label for="aiStartOffset">AI 放球幀補償</label>
+      <select id="aiStartOffset" onchange="applyAiOffsetsIfAvailable()">
+        <option value="-1">-1 格 (更早)</option>
+        <option value="0">0 格 (偵測首點)</option>
+        <option value="1" selected>+1 格 (修正偏早)</option>
+        <option value="2">+2 格 (延後 2 格)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="aiEndOffset">AI 進壘幀補償</label>
+      <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable()">
+        <option value="0">0 格 (偵測末點)</option>
+        <option value="1">+1 格 (延後 1 格)</option>
+        <option value="2" selected>+2 格 (補手套遮蔽)</option>
+        <option value="3">+3 格 (延後 3 格)</option>
       </select>
     </div>
   </div>
@@ -633,6 +636,8 @@
 
   let capturedFrameTimestamps = [];
   let detectedVideoFps = 30;
+  let lastAiRawStartIdx = null;
+  let lastAiRawEndIdx = null;
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -689,8 +694,8 @@
     scheduleScrubberUI();
   });
 
-  // 使用 requestAnimationFrame 節流高頻 timeupdate 事件，避免播放或掃描時阻塞主執行緒
   video.addEventListener('timeupdate', scheduleScrubberUI);
+  video.addEventListener('seeked', scheduleScrubberUI);
 
   function scheduleScrubberUI() {
     if (uiUpdateScheduled) return;
@@ -749,7 +754,6 @@
       syncPresetPills();
     }
 
-    // 釋放前一部影片的 Blob 記憶體，避免手機瀏覽器累積占用 RAM 導致卡頓
     if (currentObjectUrl) {
       URL.revokeObjectURL(currentObjectUrl);
       currentObjectUrl = null;
@@ -764,12 +768,14 @@
 
     capturedFrameTimestamps = [];
     detectedVideoFps = 30;
+    lastAiRawStartIdx = null;
+    lastAiRawEndIdx = null;
     startTime = null;
     endTime = null;
     updateTimeDisplays();
     recalculate();
 
-    showToast(`影片已載入！可點「🤖 完整掃描整部影片」，或先拉到抬腿前點「⏩ 從目前位置掃描」`);
+    showToast(`影片已載入！點「🤖 完整掃描整部影片」自動抓取放球與進壘幀`);
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
@@ -817,9 +823,6 @@
     video.currentTime = target;
   }
 
-  // =========================================================================
-  // 輕量化低解析度逐幀分析（降低像素計算量，避免手機 CPU 滿載卡頓）
-  // =========================================================================
   function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
     const marginX = Math.floor(w * 0.14);
     const marginY = Math.floor(h * 0.16);
@@ -930,6 +933,24 @@
     return candidates;
   }
 
+  function applyAiOffsetsIfAvailable() {
+    if (lastAiRawStartIdx === null || lastAiRawEndIdx === null || capturedFrameTimestamps.length === 0) return;
+
+    const startOffset = parseInt(document.getElementById('aiStartOffset').value, 10) || 0;
+    const endOffset = parseInt(document.getElementById('aiEndOffset').value, 10) || 0;
+
+    const finalStartIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, lastAiRawStartIdx + startOffset));
+    const finalEndIdx = Math.max(finalStartIdx + 1, Math.min(capturedFrameTimestamps.length - 1, lastAiRawEndIdx + endOffset));
+
+    startTime = capturedFrameTimestamps[finalStartIdx];
+    endTime = capturedFrameTimestamps[finalEndIdx];
+    updateTimeDisplays();
+    const res = recalculate();
+    if (res) {
+      showToast(`🎯 已套用幀補償 (放球 ${startOffset >= 0 ? '+' : ''}${startOffset}格 / 進壘 ${endOffset >= 0 ? '+' : ''}${endOffset}格)｜初速 ${res.releaseKmh} km/h`);
+    }
+  }
+
   async function runPlaybackAutoDetect(fromCurrentPos = false) {
     if (!video.src || !video.duration) {
       return alert('請先匯入或拍攝投球影片！');
@@ -957,7 +978,6 @@
       const fpsScale = Math.max(1, 240 / Math.max(60, fps));
       const maxHandshakeShift = Math.min(6, Math.round(4 * Math.sqrt(fpsScale)));
 
-      // 採 160px 寬度進行輕量化計算，速度提升近 40% 且不阻塞觸控與滑動
       const procW = 160;
       const aspect = (video.videoHeight || 9) / (video.videoWidth || 16);
       const procH = Math.max(90, Math.round(procW * aspect));
@@ -1143,8 +1163,15 @@
       }
 
       if (bestTrack.length >= minTrackPoints) {
-        const startIdx = Math.max(0, bestTrack[0].frameIdx - 1);
-        const endIdx = Math.min(capturedFrameTimestamps.length - 1, bestTrack[bestTrack.length - 1].frameIdx + 1);
+        // 紀錄原始偵測到的首尾幀索引，並套用使用者設定的補償格數（修正起終點視覺偏早）
+        lastAiRawStartIdx = bestTrack[0].frameIdx;
+        lastAiRawEndIdx = bestTrack[bestTrack.length - 1].frameIdx;
+
+        const startOffset = parseInt(document.getElementById('aiStartOffset').value, 10) || 0;
+        const endOffset = parseInt(document.getElementById('aiEndOffset').value, 10) || 0;
+
+        const startIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, lastAiRawStartIdx + startOffset));
+        const endIdx = Math.max(startIdx + 1, Math.min(capturedFrameTimestamps.length - 1, lastAiRawEndIdx + endOffset));
 
         startTime = capturedFrameTimestamps[startIdx] ?? bestTrack[0].time;
         endTime = capturedFrameTimestamps[endIdx] ?? bestTrack[bestTrack.length - 1].time;
@@ -1155,7 +1182,7 @@
         video.currentTime = endTime;
 
         if (res) {
-          showToast(`⚡ 掃描完成（共 ${timestamps.length} 格）｜初速 ${res.releaseKmh} km/h`);
+          showToast(`⚡ 掃描完成（已套用 +${startOffset}/+${endOffset} 格補償）｜初速 ${res.releaseKmh} km/h`);
         } else {
           showToast(`⚡ 已鎖定軌跡，請確認幀率與距離設定`);
         }
