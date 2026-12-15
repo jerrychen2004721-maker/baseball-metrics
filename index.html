@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 投球測速分析 (完整掃描版)</title>
+  <title>Pitching Lab | 投球測速分析 (流暢優化版)</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -25,16 +25,20 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
     }
-    body {
+    html, body {
       background: var(--bg);
       color: var(--text);
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
       padding: 10px 10px calc(184px + var(--safe-bottom)) 10px;
       max-width: 680px;
       margin: 0 auto;
       line-height: 1.4;
-      overscroll-behavior-y: contain;
+      overscroll-behavior-y: none;
     }
 
     header {
@@ -67,11 +71,17 @@
       font-weight: 700;
       font-size: 0.88rem;
       cursor: pointer;
-      transition: 0.15s;
     }
     .mode-btn.active { background: var(--accent); color: #052e16; }
 
-    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      contain: content;
+    }
     .card-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
     .camera-cta-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 8px; }
@@ -81,11 +91,10 @@
       border: 1px solid transparent; user-select: none; line-height: 1.2;
     }
     .cta-btn small { font-size: 0.68rem; font-weight: 600; opacity: 0.85; }
-    .cta-btn:active { transform: scale(0.98); }
+    .cta-btn:active { opacity: 0.82; }
     .cta-shoot { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
     .cta-import { background: var(--accent); color: #052e16; }
 
-    /* 慢動作規格與時間軸說明列 */
     .slomo-quick-bar {
       display: flex;
       align-items: center;
@@ -118,7 +127,8 @@
 
     .video-wrapper {
       position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
-      aspect-ratio: 16/9; max-height: 56vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
+      aspect-ratio: 16/9; max-height: 54vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
+      transform: translateZ(0);
     }
     video { width: 100%; height: 100%; object-fit: contain; display: block; }
     #trackingOverlayCanvas {
@@ -127,13 +137,12 @@
     }
     .frame-hud {
       position: absolute; top: 8px; left: 8px; z-index: 6;
-      background: rgba(11, 15, 23, 0.82); border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(11, 15, 23, 0.88); border: 1px solid rgba(255,255,255,0.18);
       color: #e2e8f0; font-family: monospace; font-size: 0.72rem;
       padding: 3px 8px; border-radius: 6px; pointer-events: none;
     }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
-    /* AI 自動掃描按鈕與進度條 */
     .ai-detect-box {
       margin-top: 9px;
       display: flex;
@@ -150,7 +159,7 @@
       min-height: 44px;
       border-radius: 11px;
       border: 1px solid rgba(167, 139, 250, 0.6);
-      background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+      background: #6d28d9;
       color: #fff;
       font-weight: 800;
       font-size: 0.86rem;
@@ -161,7 +170,6 @@
       line-height: 1.15;
       padding: 4px 6px;
       cursor: pointer;
-      box-shadow: 0 3px 12px rgba(124, 58, 237, 0.35);
     }
     .btn-ai small {
       font-size: 0.66rem;
@@ -172,10 +180,9 @@
     .btn-ai-sub {
       background: #1e1b4b;
       border-color: rgba(139, 92, 246, 0.55);
-      box-shadow: none;
     }
-    .btn-ai:active { transform: scale(0.98); }
-    .btn-ai:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ai:active { opacity: 0.82; }
+    .btn-ai:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .ai-progress-wrap {
       background: #0f1522;
@@ -194,12 +201,11 @@
     .ai-progress-bar-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #8b5cf6, #10b981);
-      transition: width 0.1s linear;
+      background: #8b5cf6;
     }
 
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-    .scrubber-row input[type="range"] { flex: 1; height: 28px; accent-color: var(--accent); background: transparent; }
+    .scrubber-row input[type="range"] { flex: 1; height: 32px; accent-color: var(--accent); background: transparent; touch-action: pan-x; }
     .time-badge { font-family: monospace; font-size: 0.78rem; color: var(--muted); min-width: 96px; text-align: right; }
     .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
@@ -208,13 +214,13 @@
       background: #1e293b; color: var(--text); font-weight: 700; font-size: 0.82rem;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; user-select: none;
     }
-    .btn:active { transform: scale(0.97); }
+    .btn:active { opacity: 0.8; }
     .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 800; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
     .btn-sm { min-height: 36px; padding: 5px 8px; font-size: 0.76rem; }
 
     .status-toast {
-      background: rgba(59, 130, 246, 0.14);
+      background: rgba(59, 130, 246, 0.16);
       border: 1px solid rgba(59, 130, 246, 0.4);
       color: #bfdbfe;
       padding: 7px 10px;
@@ -237,11 +243,11 @@
     }
 
     .speed-hero {
-      background: linear-gradient(135deg, #0f172a 0%, #132a24 100%);
+      background: #111c24;
       border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 12px;
       padding: 12px; text-align: center; margin-bottom: 12px;
     }
-    .speed-hero.warn-state { background: linear-gradient(135deg, #1f1116 0%, #2d1216 100%); border-color: var(--danger); }
+    .speed-hero.warn-state { background: #261216; border-color: var(--danger); }
     .speed-label { font-size: 0.78rem; color: var(--accent); font-weight: 700; }
     .speed-main { font-size: 2.6rem; font-weight: 900; line-height: 1.1; margin: 4px 0; color: #fff; font-variant-numeric: tabular-nums; }
     .speed-main span { font-size: 1rem; color: var(--muted); font-weight: 600; }
@@ -282,17 +288,21 @@
     .stat-box .k { font-size: 0.72rem; color: var(--muted); }
     .stat-box .v { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
 
-    .table-wrap { overflow-x: auto; max-height: 250px; }
+    .table-wrap { overflow-x: auto; max-height: 250px; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left; }
     th, td { padding: 9px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
 
-    /* 底部固定操作列 */
+    /* 底部固定操作列：移除高耗能毛玻璃並啟用獨立 GPU 圖層，大幅提升滑動與點擊流暢度 */
     .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(15, 21, 34, 0.98); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid var(--card-border); padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
-      z-index: 50; box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.6);
+      background: #0f1522;
+      border-top: 1px solid var(--card-border);
+      padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
+      z-index: 50;
+      box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.55);
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
     }
     .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
     .dock-step-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 6px; }
@@ -303,7 +313,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       line-height: 1.15; cursor: pointer; user-select: none;
     }
-    .dock-btn:active { transform: scale(0.96); background: #2d3b52; }
+    .dock-btn:active { background: #2d3b52; }
 
     .mark-card {
       border-radius: 11px;
@@ -314,11 +324,11 @@
     }
     .mark-card-start {
       border: 1.5px solid #3b82f6;
-      background: rgba(37, 99, 235, 0.16);
+      background: #13223b;
     }
     .mark-card-end {
       border: 1.5px solid #10b981;
-      background: rgba(5, 150, 105, 0.16);
+      background: #0e2923;
     }
     .mark-main-btn {
       width: 100%;
@@ -335,7 +345,7 @@
       line-height: 1.15;
       cursor: pointer;
     }
-    .mark-main-btn:active { transform: scale(0.97); }
+    .mark-main-btn:active { opacity: 0.85; }
     .mark-main-btn small {
       font-family: monospace;
       font-size: 0.74rem;
@@ -343,8 +353,8 @@
       margin-top: 2px;
       opacity: 0.95;
     }
-    .mark-card-start .mark-main-btn { background: rgba(37, 99, 235, 0.45); }
-    .mark-card-end .mark-main-btn { background: rgba(5, 150, 105, 0.45); }
+    .mark-card-start .mark-main-btn { background: #1d4ed8; }
+    .mark-card-end .mark-main-btn { background: #047857; }
 
     .mark-nudge-row {
       display: grid;
@@ -352,16 +362,16 @@
       gap: 4px;
     }
     .nudge-btn {
-      min-height: 26px;
+      min-height: 28px;
       border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #0f172a;
       color: #e2e8f0;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
     }
-    .nudge-btn:active { background: rgba(255, 255, 255, 0.2); }
+    .nudge-btn:active { background: #334155; }
     .nudge-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
     .hidden { display: none !important; }
@@ -372,7 +382,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">全片逐幀解碼高精準測速</span>
+    <span class="badge">高流暢逐幀測速儀</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -394,7 +404,6 @@
     </label>
   </div>
 
-  <!-- 拍攝規格與時間軸快捷切換 -->
   <div class="slomo-quick-bar">
     <span>影片格式：</span>
     <div class="slomo-pill-group">
@@ -405,17 +414,16 @@
   </div>
 
   <div class="video-wrapper" id="videoContainer">
-    <video id="videoPlayer" playsinline webkit-playsinline muted preload="auto"></video>
+    <video id="videoPlayer" playsinline webkit-playsinline muted preload="metadata"></video>
     <canvas id="trackingOverlayCanvas"></canvas>
     <div class="frame-hud" id="frameHud">等待載入影片</div>
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已解除 10 秒限制，可完整掃描整部慢動作影片</small>
+      <small>已優化記憶體與 GPU 合成，滑動與點擊更流暢</small>
     </div>
   </div>
 
-  <!-- AI 自動偵測控制列（支援完整掃描或從目前畫面開始） -->
   <div class="ai-detect-box">
     <div class="ai-btn-grid">
       <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
@@ -452,7 +460,7 @@
   </div>
 
   <div class="calibration-tip">
-    💡 <b>長影片加速技巧：</b>若影片前面有 10～20 秒投手準備動作，可先拉動時間軸到<b>投手剛抬腿前</b>，再點 <b>「⏩ 從目前位置掃描」</b>，只需 2～3 秒就能抓出放球與進壘瞬間！
+    💡 <b>長影片加速技巧：</b>若影片前面有 10～20 秒投手準備動作，先拉動時間軸到<b>投手剛抬腿前</b>，再點 <b>「⏩ 從目前位置掃描」</b>，只需 2～3 秒就能完成偵測。
   </div>
 </div>
 
@@ -583,7 +591,6 @@
     </div>
 
     <div class="dock-mark-row">
-      <!-- 1️⃣ 放球幀獨立設定卡片 -->
       <div class="mark-card mark-card-start">
         <button type="button" class="mark-main-btn" onclick="markStart()">
           <span id="startBtnTitle">1️⃣ 設為放球幀</span>
@@ -596,7 +603,6 @@
         </div>
       </div>
 
-      <!-- 2️⃣ 進壘幀 / 觸網幀獨立設定卡片 -->
       <div class="mark-card mark-card-end">
         <button type="button" class="mark-main-btn" onclick="markEnd()">
           <span id="endPointLabel">2️⃣ 設為進壘幀</span>
@@ -622,6 +628,8 @@
   let recommendedFpsTarget = '120|stretched';
   let hasAbnormalSpeed = false;
   let isScanningAI = false;
+  let currentObjectUrl = null;
+  let uiUpdateScheduled = false;
 
   let capturedFrameTimestamps = [];
   let detectedVideoFps = 30;
@@ -633,6 +641,8 @@
   const videoScrubber = document.getElementById('videoScrubber');
   const fpsSelect = document.getElementById('fpsSelect');
   const trackOverlayCanvas = document.getElementById('trackingOverlayCanvas');
+  const currentTimeBadge = document.getElementById('currentTimeBadge');
+  const frameHud = document.getElementById('frameHud');
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
@@ -676,22 +686,31 @@
       trackOverlayCanvas.width = video.videoWidth;
       trackOverlayCanvas.height = video.videoHeight;
     }
-    updateScrubberUI();
+    scheduleScrubberUI();
   });
 
-  video.addEventListener('timeupdate', updateScrubberUI);
+  // 使用 requestAnimationFrame 節流高頻 timeupdate 事件，避免播放或掃描時阻塞主執行緒
+  video.addEventListener('timeupdate', scheduleScrubberUI);
+
+  function scheduleScrubberUI() {
+    if (uiUpdateScheduled) return;
+    uiUpdateScheduled = true;
+    requestAnimationFrame(() => {
+      uiUpdateScheduled = false;
+      updateScrubberUI();
+    });
+  }
 
   function updateScrubberUI() {
     if (!video.duration) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
-    document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
+    currentTimeBadge.textContent = `${video.currentTime.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
 
     const { fps, timelineMode } = getFpsConfig();
     const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
     const approxFrame = Math.round(video.currentTime / step);
-    document.getElementById('frameHud').textContent =
-      `時間: ${video.currentTime.toFixed(3)}s / ${video.duration.toFixed(2)}s | 第 ${approxFrame} 格`;
+    frameHud.textContent = `時間: ${video.currentTime.toFixed(3)}s / ${video.duration.toFixed(2)}s | 第 ${approxFrame} 格`;
   }
 
   function clearTrackingOverlay() {
@@ -699,11 +718,17 @@
     ctx.clearRect(0, 0, trackOverlayCanvas.width, trackOverlayCanvas.height);
   }
 
+  let scrubRaf = null;
   function scrubVideo(val) {
     if (!video.duration || isScanningAI) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    video.currentTime = (val / 1000) * video.duration;
+    if (!video.paused) {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
+    if (scrubRaf) cancelAnimationFrame(scrubRaf);
+    scrubRaf = requestAnimationFrame(() => {
+      video.currentTime = (val / 1000) * video.duration;
+    });
   }
 
   function showToast(msg) {
@@ -724,8 +749,14 @@
       syncPresetPills();
     }
 
-    const url = URL.createObjectURL(file);
-    video.src = url;
+    // 釋放前一部影片的 Blob 記憶體，避免手機瀏覽器累積占用 RAM 導致卡頓
+    if (currentObjectUrl) {
+      URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = null;
+    }
+
+    currentObjectUrl = URL.createObjectURL(file);
+    video.src = currentObjectUrl;
     video.playbackRate = playbackRate;
     document.getElementById('placeholderText').style.display = 'none';
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
@@ -761,8 +792,10 @@
 
   function stepVideoExact(direction) {
     if (!video.src || isScanningAI) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    if (!video.paused) {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
 
     if (capturedFrameTimestamps.length > 2) {
       let closestIdx = 0;
@@ -785,7 +818,7 @@
   }
 
   // =========================================================================
-  // AI 電子防抖背景對齊 ＋ 完整影片逐幀解碼追蹤（無 10 秒上限）
+  // 輕量化低解析度逐幀分析（降低像素計算量，避免手機 CPU 滿載卡頓）
   // =========================================================================
   function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
     const marginX = Math.floor(w * 0.14);
@@ -797,8 +830,8 @@
       for (let dx = -maxShift; dx <= maxShift; dx += 2) {
         let sad = 0;
         let samples = 0;
-        for (let y = maxShift; y < h - maxShift; y += 3) {
-          for (let x = maxShift; x < w - maxShift; x += 3) {
+        for (let y = maxShift; y < h - maxShift; y += 4) {
+          for (let x = maxShift; x < w - maxShift; x += 4) {
             const isBorder = (x < marginX || x > w - marginX || y < marginY || y > h - marginY);
             if (!isBorder) continue;
             const cVal = currLuma[y * w + x];
@@ -819,7 +852,7 @@
   }
 
   function extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, w, h, fpsScale) {
-    const pad = Math.ceil(6 * fpsScale);
+    const pad = Math.ceil(5 * fpsScale);
     const mask = new Uint8Array(w * h);
 
     const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
@@ -843,7 +876,7 @@
     const candidates = [];
     const stack = new Int32Array(w * h);
 
-    const maxArea = Math.round(75 * fpsScale);
+    const maxArea = Math.round(60 * fpsScale);
     const minAspect = fpsScale >= 1.8 ? 0.18 : 0.3;
     const maxAspect = fpsScale >= 1.8 ? 5.0 : 3.2;
 
@@ -922,17 +955,17 @@
     try {
       const { fps, timelineMode } = getFpsConfig();
       const fpsScale = Math.max(1, 240 / Math.max(60, fps));
-      const maxHandshakeShift = Math.min(8, Math.round(5 * Math.sqrt(fpsScale)));
+      const maxHandshakeShift = Math.min(6, Math.round(4 * Math.sqrt(fpsScale)));
 
-      const procW = 200;
+      // 採 160px 寬度進行輕量化計算，速度提升近 40% 且不阻塞觸控與滑動
+      const procW = 160;
       const aspect = (video.videoHeight || 9) / (video.videoWidth || 16);
-      const procH = Math.max(112, Math.round(procW * aspect));
+      const procH = Math.max(90, Math.round(procW * aspect));
       const offCanvas = document.createElement('canvas');
       offCanvas.width = procW;
       offCanvas.height = procH;
       const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
-      // 若選「完整掃描」則回到 0.00s；若選「從目前位置掃描」且目前時間還沒到影片最後 0.5 秒，則從目前時間開始
       const scanStartSec = (fromCurrentPos && video.currentTime < video.duration - 0.5)
         ? video.currentTime
         : 0;
@@ -950,7 +983,6 @@
       const timestamps = [];
       let frameCounter = 0;
 
-      // 完整掃描整支影片直到 video.duration 結尾（取消原本 10 秒限制）
       const totalScanSpan = Math.max(0.1, video.duration - scanStartSec);
 
       await new Promise((resolve) => {
@@ -987,12 +1019,12 @@
             prevLuma = currLuma;
             frameCounter++;
 
-            if (frameCounter % 5 === 0) {
+            if (frameCounter % 8 === 0) {
               const elapsed = Math.max(0, mediaTime - scanStartSec);
               const pct = Math.min(99, Math.round((elapsed / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`;
               progFill.style.width = `${pct}%`;
-              progLabel.textContent = `完整解碼中：${mediaTime.toFixed(2)}s / ${video.duration.toFixed(2)}s (已掃 ${frameCounter} 格)...`;
+              progLabel.textContent = `解碼中：${mediaTime.toFixed(1)}s / ${video.duration.toFixed(1)}s (${frameCounter} 格)`;
             }
           }
 
@@ -1006,7 +1038,6 @@
         };
 
         video.addEventListener('ended', finishScan, { once: true });
-        // 支援加速掃描：若瀏覽器允許以 1.5x 播放進行全幀解碼，長影片也能更快掃完
         video.playbackRate = 1.25;
         video.play().then(() => {
           if ('requestVideoFrameCallback' in video) {
@@ -1018,7 +1049,6 @@
       });
 
       if (timestamps.length >= 5) {
-        // 若是從中間掃描，保留並合併時間戳表
         capturedFrameTimestamps = timestamps;
         const deltas = [];
         for (let i = 1; i < timestamps.length; i++) {
@@ -1038,9 +1068,9 @@
         }
       }
 
-      const minStepX = 0.8 * Math.sqrt(fpsScale);
-      const maxSpeedPx = 36 * fpsScale;
-      const maxPredErr = 8.5 * Math.sqrt(fpsScale);
+      const minStepX = 0.65 * Math.sqrt(fpsScale);
+      const maxSpeedPx = 30 * fpsScale;
+      const maxPredErr = 7.0 * Math.sqrt(fpsScale);
       const minTrackPoints = 4;
 
       let bestTrack = [];
@@ -1125,13 +1155,13 @@
         video.currentTime = endTime;
 
         if (res) {
-          showToast(`⚡ 全片掃描完成（共 ${timestamps.length} 格）｜初速 ${res.releaseKmh} km/h`);
+          showToast(`⚡ 掃描完成（共 ${timestamps.length} 格）｜初速 ${res.releaseKmh} km/h`);
         } else {
           showToast(`⚡ 已鎖定軌跡，請確認幀率與距離設定`);
         }
       } else {
         alert(
-          `已完整掃描至影片結尾（共 ${timestamps.length} 格），但未能自動連成完整軌跡。\n\n建議：\n1. 使用底部「真實上一格 / 下一格」手動對齊放球與進壘幀。\n2. 夜間或背景有強光時，建議手動抓點最穩定。`
+          `已完成掃描（共 ${timestamps.length} 格），但未能自動連成完整軌跡。\n\n建議使用底部「真實上一格 / 下一格」手動對齊放球與進壘幀。`
         );
       }
     } catch (err) {
@@ -1143,7 +1173,7 @@
       video.playbackRate = playbackRate;
       progWrap.classList.add('hidden');
       progFill.style.width = '0%';
-      updateScrubberUI();
+      scheduleScrubberUI();
     }
   }
 
@@ -1186,9 +1216,6 @@
     ctx.restore();
   }
 
-  // =========================================================================
-  // 手動鎖定與微調控制邏輯
-  // =========================================================================
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
@@ -1225,34 +1252,38 @@
 
   function nudgeMark(which, direction) {
     if (!video.src || isScanningAI) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    if (!video.paused) {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
 
     if (which === 'start' && startTime !== null) {
       video.currentTime = startTime;
       stepVideoExact(direction);
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         startTime = video.currentTime;
         updateTimeDisplays();
         const res = recalculate();
         showToast(`🎯 已微調放球幀至 ${startTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
-      }, 40);
+      });
     } else if (which === 'end' && endTime !== null) {
       video.currentTime = endTime;
       stepVideoExact(direction);
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         endTime = video.currentTime;
         updateTimeDisplays();
         const res = recalculate();
         showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
-      }, 40);
+      });
     }
   }
 
   function jumpToMark(which) {
     if (!video.src || isScanningAI) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    if (!video.paused) {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    }
 
     if (which === 'start' && startTime !== null) {
       video.currentTime = startTime;
@@ -1295,9 +1326,6 @@
     }
   }
 
-  // =========================================================================
-  // 模式切換與物理距離計算
-  // =========================================================================
   function setMode(mode) {
     currentMode = mode;
     document.getElementById('btnModeBullpen').classList.toggle('active', mode === 'bullpen');
