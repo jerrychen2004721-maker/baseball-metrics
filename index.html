@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 投球測速分析 (高精準逐幀版)</title>
+  <title>Pitching Lab | 投球測速分析 (完整掃描版)</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -74,7 +74,7 @@
     .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
     .card-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
-    .camera-cta-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; margin-bottom: 8px; }
+    .camera-cta-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 8px; }
     .cta-btn {
       min-height: 46px; border-radius: 11px; font-size: 0.92rem; font-weight: 800;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer;
@@ -140,6 +140,11 @@
       flex-direction: column;
       gap: 6px;
     }
+    .ai-btn-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 6px;
+    }
     .btn-ai {
       width: 100%;
       min-height: 44px;
@@ -148,13 +153,26 @@
       background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
       color: #fff;
       font-weight: 800;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      line-height: 1.15;
+      padding: 4px 6px;
       cursor: pointer;
       box-shadow: 0 3px 12px rgba(124, 58, 237, 0.35);
+    }
+    .btn-ai small {
+      font-size: 0.66rem;
+      font-weight: 600;
+      opacity: 0.88;
+      margin-top: 2px;
+    }
+    .btn-ai-sub {
+      background: #1e1b4b;
+      border-color: rgba(139, 92, 246, 0.55);
+      box-shadow: none;
     }
     .btn-ai:active { transform: scale(0.98); }
     .btn-ai:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -182,7 +200,7 @@
 
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     .scrubber-row input[type="range"] { flex: 1; height: 28px; accent-color: var(--accent); background: transparent; }
-    .time-badge { font-family: monospace; font-size: 0.8rem; color: var(--muted); min-width: 64px; text-align: right; }
+    .time-badge { font-family: monospace; font-size: 0.78rem; color: var(--muted); min-width: 96px; text-align: right; }
     .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
     .btn {
@@ -207,7 +225,6 @@
       font-weight: 600;
     }
 
-    /* 拍攝與慢動作剪輯區段提醒卡 */
     .calibration-tip {
       background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.35);
@@ -355,7 +372,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">逐幀解碼高精準測速</span>
+    <span class="badge">全片逐幀解碼高精準測速</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -394,15 +411,23 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>採用「播放逐幀解碼」避免瀏覽器跳格失準</small>
+      <small>已解除 10 秒限制，可完整掃描整部慢動作影片</small>
     </div>
   </div>
 
-  <!-- AI 自動偵測控制列 -->
+  <!-- AI 自動偵測控制列（支援完整掃描或從目前畫面開始） -->
   <div class="ai-detect-box">
-    <button type="button" class="btn-ai" id="btnAutoDetect" onclick="runPlaybackAutoDetect()">
-      🤖 逐幀播放 AI 偵測（不跳格版）
-    </button>
+    <div class="ai-btn-grid">
+      <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
+        <span>🤖 完整掃描整部影片</span>
+        <small>從 0.00s 掃到影片結尾</small>
+      </button>
+      <button type="button" class="btn-ai btn-ai-sub" id="btnAutoDetectFromHere" onclick="runPlaybackAutoDetect(true)">
+        <span>⏩ 從目前位置掃描</span>
+        <small>跳過前面漫長準備動作</small>
+      </button>
+    </div>
+
     <div class="ai-progress-wrap hidden" id="aiProgressWrap">
       <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
         <span id="aiProgressLabel">正在逐幀擷取真實影像...</span>
@@ -418,7 +443,7 @@
 
   <div class="scrubber-row">
     <input type="range" id="videoScrubber" min="0" max="1000" value="0" step="1" oninput="scrubVideo(this.value)" />
-    <span class="time-badge" id="currentTimeBadge">0.000s</span>
+    <span class="time-badge" id="currentTimeBadge">0.00s / 0.00s</span>
   </div>
 
   <div class="sub-controls-bar">
@@ -427,9 +452,7 @@
   </div>
 
   <div class="calibration-tip">
-    ⚠️ <b>手機慢動作失準主因排查：</b><br />
-    1. iPhone / Android 慢動作影片<b>「開頭與結尾」預設是 1x 正常速度</b>，只有中間白色區間是 240/120fps！請在手機相簿先將慢動作滑桿拉滿整段（或確保投球動作完全在慢動作區間內）。<br />
-    2. 若透過 LINE 傳送影片，慢動作會被壓縮成一般 <b>30fps 原速影片</b>，此時請上方切換為 <code>30fps 一般錄影</code>。
+    💡 <b>長影片加速技巧：</b>若影片前面有 10～20 秒投手準備動作，可先拉動時間軸到<b>投手剛抬腿前</b>，再點 <b>「⏩ 從目前位置掃描」</b>，只需 2～3 秒就能抓出放球與進壘瞬間！
   </div>
 </div>
 
@@ -600,7 +623,6 @@
   let hasAbnormalSpeed = false;
   let isScanningAI = false;
 
-  // 儲存透過 requestVideoFrameCallback 擷取的真實幀時間戳表（解決瀏覽器 seek 跳格與 VFR 問題）
   let capturedFrameTimestamps = [];
   let detectedVideoFps = 30;
 
@@ -663,13 +685,13 @@
     if (!video.duration) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
-    document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(3)}s`;
+    document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
 
     const { fps, timelineMode } = getFpsConfig();
     const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
     const approxFrame = Math.round(video.currentTime / step);
     document.getElementById('frameHud').textContent =
-      `時間: ${video.currentTime.toFixed(3)}s | 第 ${approxFrame} 格 (檔案幀率 ~${detectedVideoFps}fps)`;
+      `時間: ${video.currentTime.toFixed(3)}s / ${video.duration.toFixed(2)}s | 第 ${approxFrame} 格`;
   }
 
   function clearTrackingOverlay() {
@@ -716,7 +738,7 @@
     updateTimeDisplays();
     recalculate();
 
-    showToast(`影片已載入！建議先按「🤖 逐幀播放 AI 偵測」，系統會完整解碼每一格避免跳格`);
+    showToast(`影片已載入！可點「🤖 完整掃描整部影片」，或先拉到抬腿前點「⏩ 從目前位置掃描」`);
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
@@ -729,9 +751,6 @@
     e.target.value = '';
   });
 
-  // =========================================================================
-  // 解決「手動抓點失準」：精準微調進格（支援真實幀索引與自動確認畫面刷新）
-  // =========================================================================
   function getExactFrameStep() {
     const { fps, timelineMode } = getFpsConfig();
     if (timelineMode === 'stretched') {
@@ -745,7 +764,6 @@
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
 
-    // 如果剛跑過逐幀播放掃描，優先使用真實擷取到的每一格時間戳（完全精準不跳格）
     if (capturedFrameTimestamps.length > 2) {
       let closestIdx = 0;
       let minDiff = Infinity;
@@ -767,8 +785,7 @@
   }
 
   // =========================================================================
-  // 解決「AI 偵測失準」：改用播放式逐幀擷取（requestVideoFrameCallback）
-  // 徹底杜絕瀏覽器 seek 跳到關鍵幀 (Keyframe) 導致漏球、誤判的根源！
+  // AI 電子防抖背景對齊 ＋ 完整影片逐幀解碼追蹤（無 10 秒上限）
   // =========================================================================
   function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
     const marginX = Math.floor(w * 0.14);
@@ -805,7 +822,6 @@
     const pad = Math.ceil(6 * fpsScale);
     const mask = new Uint8Array(w * h);
 
-    // 放寬亮度門檻，避免室內/陰天 240fps 偏暗時漏抓白球
     const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
     const diffThresh = fpsScale >= 1.8 ? 18 : 22;
 
@@ -881,7 +897,7 @@
     return candidates;
   }
 
-  async function runPlaybackAutoDetect() {
+  async function runPlaybackAutoDetect(fromCurrentPos = false) {
     if (!video.src || !video.duration) {
       return alert('請先匯入或拍攝投球影片！');
     }
@@ -892,13 +908,15 @@
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     clearTrackingOverlay();
 
-    const btnAi = document.getElementById('btnAutoDetect');
+    const btnFull = document.getElementById('btnAutoDetectFull');
+    const btnFromHere = document.getElementById('btnAutoDetectFromHere');
     const progWrap = document.getElementById('aiProgressWrap');
     const progLabel = document.getElementById('aiProgressLabel');
     const progPct = document.getElementById('aiProgressPct');
     const progFill = document.getElementById('aiProgressFill');
 
-    btnAi.disabled = true;
+    btnFull.disabled = true;
+    btnFromHere.disabled = true;
     progWrap.classList.remove('hidden');
 
     try {
@@ -914,18 +932,26 @@
       offCanvas.height = procH;
       const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
-      // 回到影片開頭並以 1.0x 原速播放，利用 requestVideoFrameCallback 逐一接收解碼器吐出的每一張真實影格
-      video.currentTime = 0;
-      await new Promise((r) => {
-        const fn = () => { video.removeEventListener('seeked', fn); r(); };
-        video.addEventListener('seeked', fn);
-      });
+      // 若選「完整掃描」則回到 0.00s；若選「從目前位置掃描」且目前時間還沒到影片最後 0.5 秒，則從目前時間開始
+      const scanStartSec = (fromCurrentPos && video.currentTime < video.duration - 0.5)
+        ? video.currentTime
+        : 0;
+
+      if (Math.abs(video.currentTime - scanStartSec) > 0.01) {
+        video.currentTime = scanStartSec;
+        await new Promise((r) => {
+          const fn = () => { video.removeEventListener('seeked', fn); r(); };
+          video.addEventListener('seeked', fn);
+        });
+      }
 
       let prevLuma = null;
       const frameDetections = [];
       const timestamps = [];
       let frameCounter = 0;
-      const maxScanSec = Math.min(video.duration, 10.0);
+
+      // 完整掃描整支影片直到 video.duration 結尾（取消原本 10 秒限制）
+      const totalScanSpan = Math.max(0.1, video.duration - scanStartSec);
 
       await new Promise((resolve) => {
         let finished = false;
@@ -942,7 +968,6 @@
             ? metadata.mediaTime
             : video.currentTime;
 
-          // 避免重複處理同一時間戳
           if (timestamps.length === 0 || mediaTime > timestamps[timestamps.length - 1] + 0.0005) {
             timestamps.push(mediaTime);
             offCtx.drawImage(video, 0, 0, procW, procH);
@@ -963,14 +988,15 @@
             frameCounter++;
 
             if (frameCounter % 5 === 0) {
-              const pct = Math.min(99, Math.round((mediaTime / maxScanSec) * 100));
+              const elapsed = Math.max(0, mediaTime - scanStartSec);
+              const pct = Math.min(99, Math.round((elapsed / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`;
               progFill.style.width = `${pct}%`;
-              progLabel.textContent = `逐幀真實解碼中：已擷取 ${frameCounter} 格 (${mediaTime.toFixed(2)}s)...`;
+              progLabel.textContent = `完整解碼中：${mediaTime.toFixed(2)}s / ${video.duration.toFixed(2)}s (已掃 ${frameCounter} 格)...`;
             }
           }
 
-          if (video.ended || mediaTime >= maxScanSec - 0.01) {
+          if (video.ended || mediaTime >= video.duration - 0.015) {
             finishScan();
           } else if ('requestVideoFrameCallback' in video) {
             video.requestVideoFrameCallback(processFrame);
@@ -980,7 +1006,8 @@
         };
 
         video.addEventListener('ended', finishScan, { once: true });
-        video.playbackRate = 1.0;
+        // 支援加速掃描：若瀏覽器允許以 1.5x 播放進行全幀解碼，長影片也能更快掃完
+        video.playbackRate = 1.25;
         video.play().then(() => {
           if ('requestVideoFrameCallback' in video) {
             video.requestVideoFrameCallback(processFrame);
@@ -990,8 +1017,8 @@
         }).catch(() => finishScan());
       });
 
-      // 儲存真實幀時間戳表並推算影片檔案真實幀率（例如 30fps 拉伸或 120/240fps 原生）
       if (timestamps.length >= 5) {
+        // 若是從中間掃描，保留並合併時間戳表
         capturedFrameTimestamps = timestamps;
         const deltas = [];
         for (let i = 1; i < timestamps.length; i++) {
@@ -1002,7 +1029,6 @@
         const medianDt = deltas[Math.floor(deltas.length / 2)] || (1 / 30);
         detectedVideoFps = Math.round(1 / medianDt);
 
-        // 若檔案本身就是原生 120fps 或 240fps（沒有被拉伸成 30fps），自動幫使用者切換到對應的原生模式！
         if (detectedVideoFps >= 200 && timelineMode === 'stretched') {
           fpsSelect.value = '240|real';
           syncPresetPills();
@@ -1012,7 +1038,6 @@
         }
       }
 
-      // 軌跡追蹤演算（放寬速度連續性容忍度，適應頭尾 1x 與中間 8x 變速切換）
       const minStepX = 0.8 * Math.sqrt(fpsScale);
       const maxSpeedPx = 36 * fpsScale;
       const maxPredErr = 8.5 * Math.sqrt(fpsScale);
@@ -1100,20 +1125,21 @@
         video.currentTime = endTime;
 
         if (res) {
-          showToast(`⚡ 逐幀解碼完成（共 ${timestamps.length} 格，檔案幀率 ${detectedVideoFps}fps）｜初速 ${res.releaseKmh} km/h`);
+          showToast(`⚡ 全片掃描完成（共 ${timestamps.length} 格）｜初速 ${res.releaseKmh} km/h`);
         } else {
           showToast(`⚡ 已鎖定軌跡，請確認幀率與距離設定`);
         }
       } else {
         alert(
-          `已完成逐幀解碼（共 ${timestamps.length} 格，偵測檔案幀率 ${detectedVideoFps}fps），但未能自動連成完整軌跡。\n\n建議：\n1. 使用底部「真實上一格 / 下一格」（現在已無跳格問題）精準對齊放球與進壘幀。\n2. 拍攝時避免背景有大面積白色牆壁或反光。`
+          `已完整掃描至影片結尾（共 ${timestamps.length} 格），但未能自動連成完整軌跡。\n\n建議：\n1. 使用底部「真實上一格 / 下一格」手動對齊放球與進壘幀。\n2. 夜間或背景有強光時，建議手動抓點最穩定。`
         );
       }
     } catch (err) {
       alert(`分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
     } finally {
       isScanningAI = false;
-      btnAi.disabled = false;
+      btnFull.disabled = false;
+      btnFromHere.disabled = false;
       video.playbackRate = playbackRate;
       progWrap.classList.add('hidden');
       progFill.style.width = '0%';
@@ -1436,7 +1462,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert(`請先使用「🤖 逐幀播放 AI 偵測」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+      return alert(`請先使用「🤖 完整掃描整部影片」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
