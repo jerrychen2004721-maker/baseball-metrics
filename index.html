@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 投球測速分析</title>
+  <title>Pitching Lab | 投球測速分析 (高精準逐幀版)</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -30,7 +30,7 @@
     body {
       background: var(--bg);
       color: var(--text);
-      padding: 10px 10px calc(176px + var(--safe-bottom)) 10px;
+      padding: 10px 10px calc(184px + var(--safe-bottom)) 10px;
       max-width: 680px;
       margin: 0 auto;
       line-height: 1.4;
@@ -74,7 +74,7 @@
     .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
     .card-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
-    .camera-cta-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .camera-cta-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; margin-bottom: 8px; }
     .cta-btn {
       min-height: 46px; border-radius: 11px; font-size: 0.92rem; font-weight: 800;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer;
@@ -82,10 +82,10 @@
     }
     .cta-btn small { font-size: 0.68rem; font-weight: 600; opacity: 0.85; }
     .cta-btn:active { transform: scale(0.98); }
-    .cta-shoot { background: var(--accent); color: #052e16; }
-    .cta-import { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
+    .cta-shoot { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
+    .cta-import { background: var(--accent); color: #052e16; }
 
-    /* 慢動作幀率快捷切換列 */
+    /* 慢動作規格與時間軸說明列 */
     .slomo-quick-bar {
       display: flex;
       align-items: center;
@@ -93,20 +93,21 @@
       background: #0f1522;
       border: 1px solid var(--card-border);
       border-radius: 9px;
-      padding: 5px 8px;
+      padding: 6px 8px;
       margin-bottom: 10px;
       font-size: 0.76rem;
       color: var(--muted);
+      gap: 6px;
     }
-    .slomo-pill-group { display: flex; gap: 4px; }
+    .slomo-pill-group { display: flex; gap: 4px; flex-wrap: wrap; }
     .slomo-pill {
-      padding: 4px 10px;
+      padding: 4px 9px;
       border-radius: 7px;
       border: 1px solid var(--card-border);
       background: #1e293b;
       color: var(--muted);
       font-weight: 700;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       cursor: pointer;
     }
     .slomo-pill.active {
@@ -123,6 +124,12 @@
     #trackingOverlayCanvas {
       position: absolute; inset: 0; width: 100%; height: 100%;
       pointer-events: none; z-index: 4;
+    }
+    .frame-hud {
+      position: absolute; top: 8px; left: 8px; z-index: 6;
+      background: rgba(11, 15, 23, 0.82); border: 1px solid rgba(255,255,255,0.18);
+      color: #e2e8f0; font-family: monospace; font-size: 0.72rem;
+      padding: 3px 8px; border-radius: 6px; pointer-events: none;
     }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
@@ -175,7 +182,7 @@
 
     .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
     .scrubber-row input[type="range"] { flex: 1; height: 28px; accent-color: var(--accent); background: transparent; }
-    .time-badge { font-family: monospace; font-size: 0.8rem; color: var(--muted); min-width: 56px; text-align: right; }
+    .time-badge { font-family: monospace; font-size: 0.8rem; color: var(--muted); min-width: 64px; text-align: right; }
     .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
     .btn {
@@ -198,6 +205,18 @@
       margin-top: 8px;
       text-align: center;
       font-weight: 600;
+    }
+
+    /* 拍攝與慢動作剪輯區段提醒卡 */
+    .calibration-tip {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 0.75rem;
+      margin-top: 8px;
+      line-height: 1.45;
     }
 
     .speed-hero {
@@ -336,7 +355,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 飛行時間測速儀</span>
+    <span class="badge">逐幀解碼高精準測速</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -346,45 +365,47 @@
 
 <div class="card">
   <div class="camera-cta-grid">
-    <label class="cta-btn cta-shoot" id="labelCameraShoot">
-      <span>🎥 拍攝投球影片</span>
-      <small>自動設為 60fps 一般流暢</small>
-      <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
-    </label>
     <label class="cta-btn cta-import" id="labelAlbumImport">
-      <span>📂 匯入相簿影片</span>
-      <small id="albumImportSubLabel">預設 240fps 慢動作</small>
+      <span>📂 匯入慢動作影片</span>
+      <small id="albumImportSubLabel">目前：240fps (8x 拉伸)</small>
       <input type="file" id="videoInput" accept="video/*" style="display:none;" />
+    </label>
+    <label class="cta-btn cta-shoot" id="labelCameraShoot">
+      <span>🎥 直接拍攝 (60fps)</span>
+      <small>一般流暢模式</small>
+      <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
     </label>
   </div>
 
-  <!-- 慢動作幀率快捷切換 -->
+  <!-- 拍攝規格與時間軸快捷切換 -->
   <div class="slomo-quick-bar">
-    <span>慢動作拍攝規格：</span>
+    <span>影片格式：</span>
     <div class="slomo-pill-group">
-      <button type="button" class="slomo-pill active" id="pillFps240" onclick="setPreferredSloMoFps(240)">240fps (8x)</button>
-      <button type="button" class="slomo-pill" id="pillFps120" onclick="setPreferredSloMoFps(120)">120fps (4x)</button>
+      <button type="button" class="slomo-pill active" id="pill240Stretched" onclick="setQuickPreset('240|stretched')">240fps 慢動作</button>
+      <button type="button" class="slomo-pill" id="pill120Stretched" onclick="setQuickPreset('120|stretched')">120fps 慢動作</button>
+      <button type="button" class="slomo-pill" id="pill60Real" onclick="setQuickPreset('60|real')">60fps 原速</button>
     </div>
   </div>
 
   <div class="video-wrapper" id="videoContainer">
-    <video id="videoPlayer" playsinline webkit-playsinline preload="auto"></video>
+    <video id="videoPlayer" playsinline webkit-playsinline muted preload="auto"></video>
     <canvas id="trackingOverlayCanvas"></canvas>
+    <div class="frame-hud" id="frameHud">等待載入影片</div>
 
     <div class="upload-placeholder" id="placeholderText">
-      點擊上方 <b>「🎥 拍攝投球影片」</b> 或 <b>「📂 匯入相簿影片」</b><br />
-      <small>建議使用固定機位 240fps 拍攝，測速精準度最高</small>
+      點擊上方 <b>「📂 匯入慢動作影片」</b><br />
+      <small>採用「播放逐幀解碼」避免瀏覽器跳格失準</small>
     </div>
   </div>
 
   <!-- AI 自動偵測控制列 -->
   <div class="ai-detect-box">
-    <button type="button" class="btn-ai" id="btnAutoDetect" onclick="runAutoDetect()">
-      🤖 AI 自動偵測放球與進壘瞬間（自動計算球速）
+    <button type="button" class="btn-ai" id="btnAutoDetect" onclick="runPlaybackAutoDetect()">
+      🤖 逐幀播放 AI 偵測（不跳格版）
     </button>
     <div class="ai-progress-wrap hidden" id="aiProgressWrap">
       <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
-        <span id="aiProgressLabel">正在進行防抖對齊與球體追蹤...</span>
+        <span id="aiProgressLabel">正在逐幀擷取真實影像...</span>
         <span id="aiProgressPct">0%</span>
       </div>
       <div class="ai-progress-bar-bg">
@@ -397,16 +418,18 @@
 
   <div class="scrubber-row">
     <input type="range" id="videoScrubber" min="0" max="1000" value="0" step="1" oninput="scrubVideo(this.value)" />
-    <span class="time-badge" id="currentTimeBadge">0.00s</span>
+    <span class="time-badge" id="currentTimeBadge">0.000s</span>
   </div>
 
   <div class="sub-controls-bar">
-    <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">速度: 0.25x</button>
+    <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">預覽速度: 0.25x</button>
     <button class="btn btn-sm" onclick="clearTrackingOverlay()">清除軌跡線</button>
   </div>
 
-  <div style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
-    💡 <b>測速操作：</b>載入影片後可直接點 <b>「🤖 AI 自動偵測」</b> 抓取放球點（藍點）與進壘點（綠點），或用底部 <code>1️⃣ / 2️⃣</code> 與 <code>-1 格 / +1 格</code> 逐格微調。
+  <div class="calibration-tip">
+    ⚠️ <b>手機慢動作失準主因排查：</b><br />
+    1. iPhone / Android 慢動作影片<b>「開頭與結尾」預設是 1x 正常速度</b>，只有中間白色區間是 240/120fps！請在手機相簿先將慢動作滑桿拉滿整段（或確保投球動作完全在慢動作區間內）。<br />
+    2. 若透過 LINE 傳送影片，慢動作會被壓縮成一般 <b>30fps 原速影片</b>，此時請上方切換為 <code>30fps 一般錄影</code>。
   </div>
 </div>
 
@@ -422,17 +445,17 @@
         <div class="sub-stat-val" id="avgSpeedDisplay">--.- km/h</div>
       </div>
       <div>
-        <div class="sub-stat-label">飛行時間 / 格數</div>
+        <div class="sub-stat-label">還原飛行時間 / 格數</div>
         <div class="sub-stat-val" id="flightTimeDisplay">-.--- s (0 格)</div>
       </div>
     </div>
   </div>
 
   <div class="speed-guard-alert hidden" id="speedGuardAlert">
-    <strong id="guardTitle">⚠️ 偵測到球速超過 200 km/h，幀率可能設錯！</strong>
-    <span id="guardDesc">若這支影片是 120fps 慢動作或一般錄影，請切換對應幀率：</span>
+    <strong id="guardTitle">⚠️ 偵測到球速異常，時間軸倍率可能不符！</strong>
+    <span id="guardDesc">請嘗試切換下方建議的幀率模式：</span>
     <button type="button" class="guard-fix-btn" id="guardFixBtn" onclick="applyRecommendedFps()">
-      🔄 一鍵切換為 120fps 慢動作(4x)
+      🔄 一鍵切換建議模式
     </button>
   </div>
 
@@ -452,7 +475,7 @@
 </div>
 
 <div class="card">
-  <div class="card-title"><span>⚙️ 距離與錄影幀率校正</span></div>
+  <div class="card-title"><span>⚙️ 距離與時間軸參數校正</span></div>
   <div class="param-grid">
     <div class="field" id="heightField">
       <label for="pitcherHeight">投手身高 (cm)</label>
@@ -465,12 +488,12 @@
     <div class="field">
       <label for="fpsSelect">幀率 / 時間軸模式</label>
       <select id="fpsSelect" onchange="onFpsSelectChange()">
-        <option value="240|stretched" selected>240fps 慢動作(8x)</option>
-        <option value="120|stretched">120fps 慢動作(4x)</option>
-        <option value="60|real">60fps 一般流暢</option>
-        <option value="30|real">30fps 一般錄影</option>
-        <option value="240|real">240fps 原生時間軸</option>
-        <option value="120|real">120fps 原生時間軸</option>
+        <option value="240|stretched" selected>240fps 慢動作(8x 拉伸)</option>
+        <option value="120|stretched">120fps 慢動作(4x 拉伸)</option>
+        <option value="240|real">240fps 原速時間軸(1x)</option>
+        <option value="120|real">120fps 原速時間軸(1x)</option>
+        <option value="60|real">60fps 一般流暢(1x)</option>
+        <option value="30|real">30fps 一般錄影/LINE壓縮(1x)</option>
       </select>
     </div>
   </div>
@@ -531,9 +554,9 @@
 <div class="bottom-dock">
   <div class="dock-inner">
     <div class="dock-step-row">
-      <button class="dock-btn" onclick="stepVideoOnly(-1)">⏮ 上一格</button>
+      <button class="dock-btn" onclick="stepVideoExact(-1)">⏮ 真實上一格</button>
       <button class="dock-btn" id="playPauseBtn" onclick="togglePlay()">▶ 播放</button>
-      <button class="dock-btn" onclick="stepVideoOnly(1)">下一格 ⏭</button>
+      <button class="dock-btn" onclick="stepVideoExact(1)">真實下一格 ⏭</button>
     </div>
 
     <div class="dock-mark-row">
@@ -575,9 +598,11 @@
   let selectedPitchColor = '#ef4444';
   let recommendedFpsTarget = '120|stretched';
   let hasAbnormalSpeed = false;
-  let currentVideoFile = null;
   let isScanningAI = false;
-  let preferredSloMoFps = 240;
+
+  // 儲存透過 requestVideoFrameCallback 擷取的真實幀時間戳表（解決瀏覽器 seek 跳格與 VFR 問題）
+  let capturedFrameTimestamps = [];
+  let detectedVideoFps = 30;
 
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
@@ -589,32 +614,38 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     video.playbackRate = playbackRate;
-    syncFpsUI();
+    syncPresetPills();
     recalculate();
     renderRecords();
     updateTimeDisplays();
   });
 
-  function setPreferredSloMoFps(fps) {
-    preferredSloMoFps = fps;
-    fpsSelect.value = `${fps}|stretched`;
-    syncFpsUI();
+  function setQuickPreset(val) {
+    fpsSelect.value = val;
+    syncPresetPills();
     recalculate();
   }
 
   function onFpsSelectChange() {
-    const { fps, timelineMode } = getFpsConfig();
-    if (timelineMode === 'stretched' && (fps === 120 || fps === 240)) {
-      preferredSloMoFps = fps;
-    }
-    syncFpsUI();
+    syncPresetPills();
     recalculate();
   }
 
-  function syncFpsUI() {
-    document.getElementById('pillFps240').classList.toggle('active', preferredSloMoFps === 240);
-    document.getElementById('pillFps120').classList.toggle('active', preferredSloMoFps === 120);
-    document.getElementById('albumImportSubLabel').textContent = `預設 ${preferredSloMoFps}fps 慢動作`;
+  function syncPresetPills() {
+    const val = fpsSelect.value;
+    document.getElementById('pill240Stretched').classList.toggle('active', val === '240|stretched');
+    document.getElementById('pill120Stretched').classList.toggle('active', val === '120|stretched');
+    document.getElementById('pill60Real').classList.toggle('active', val === '60|real');
+
+    const labelMap = {
+      '240|stretched': '目前：240fps (8x 拉伸)',
+      '120|stretched': '目前：120fps (4x 拉伸)',
+      '240|real': '目前：240fps 原速(1x)',
+      '120|real': '目前：120fps 原速(1x)',
+      '60|real': '目前：60fps 原速(1x)',
+      '30|real': '目前：30fps 原速(1x)'
+    };
+    document.getElementById('albumImportSubLabel').textContent = labelMap[val] || '已選自訂規格';
   }
 
   video.addEventListener('loadedmetadata', () => {
@@ -632,7 +663,13 @@
     if (!video.duration) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
-    document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(2)}s`;
+    document.getElementById('currentTimeBadge').textContent = `${video.currentTime.toFixed(3)}s`;
+
+    const { fps, timelineMode } = getFpsConfig();
+    const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
+    const approxFrame = Math.round(video.currentTime / step);
+    document.getElementById('frameHud').textContent =
+      `時間: ${video.currentTime.toFixed(3)}s | 第 ${approxFrame} 格 (檔案幀率 ~${detectedVideoFps}fps)`;
   }
 
   function clearTrackingOverlay() {
@@ -662,12 +699,9 @@
 
     if (sourceType === 'camera') {
       fpsSelect.value = '60|real';
-    } else if (sourceType === 'album') {
-      fpsSelect.value = `${preferredSloMoFps}|stretched`;
+      syncPresetPills();
     }
-    syncFpsUI();
 
-    currentVideoFile = file;
     const url = URL.createObjectURL(file);
     video.src = url;
     video.playbackRate = playbackRate;
@@ -675,66 +709,67 @@
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
     clearTrackingOverlay();
 
+    capturedFrameTimestamps = [];
+    detectedVideoFps = 30;
     startTime = null;
     endTime = null;
     updateTimeDisplays();
     recalculate();
 
-    const modeDesc = sourceType === 'camera'
-      ? '已自動切為「60fps 一般流暢」'
-      : `已自動設為「${preferredSloMoFps}fps 慢動作」`;
-    showToast(`影片已載入（${modeDesc}）！請按「🤖 AI 自動偵測」或手動標記放球／${getEndPointNoun()}`);
+    showToast(`影片已載入！建議先按「🤖 逐幀播放 AI 偵測」，系統會完整解碼每一格避免跳格`);
   }
 
-  document.getElementById('labelCameraShoot').addEventListener('click', () => {
-    fpsSelect.value = '60|real';
-    syncFpsUI();
-    recalculate();
-  });
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
     loadVideoFile(e.target.files[0], 'camera');
     e.target.value = '';
   });
 
-  document.getElementById('labelAlbumImport').addEventListener('click', () => {
-    fpsSelect.value = `${preferredSloMoFps}|stretched`;
-    syncFpsUI();
-    recalculate();
-  });
   document.getElementById('videoInput').addEventListener('change', (e) => {
     loadVideoFile(e.target.files[0], 'album');
     e.target.value = '';
   });
 
-  function getStepSeconds() {
+  // =========================================================================
+  // 解決「手動抓點失準」：精準微調進格（支援真實幀索引與自動確認畫面刷新）
+  // =========================================================================
+  function getExactFrameStep() {
     const { fps, timelineMode } = getFpsConfig();
-    return timelineMode === 'stretched' ? (1 / 30) : (1 / fps);
+    if (timelineMode === 'stretched') {
+      return 1 / (detectedVideoFps || 30);
+    }
+    return 1 / fps;
   }
 
-  function snapToFrameGrid(rawTime) {
-    const step = getStepSeconds();
-    const frameIndex = Math.round(rawTime / step);
-    return Math.max(0, Math.min(video.duration || 0, frameIndex * step));
-  }
+  function stepVideoExact(direction) {
+    if (!video.src || isScanningAI) return;
+    video.pause();
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
 
-  // =========================================================================
-  // AI 電子防抖背景對齊 ＋ 球體軌跡測速追蹤
-  // =========================================================================
-  function seekToExact(timeSec) {
-    return new Promise((resolve) => {
-      const target = Math.max(0, Math.min(video.duration || 0, timeSec));
-      if (Math.abs(video.currentTime - target) < 0.0005) {
-        return resolve();
+    // 如果剛跑過逐幀播放掃描，優先使用真實擷取到的每一格時間戳（完全精準不跳格）
+    if (capturedFrameTimestamps.length > 2) {
+      let closestIdx = 0;
+      let minDiff = Infinity;
+      for (let i = 0; i < capturedFrameTimestamps.length; i++) {
+        const d = Math.abs(capturedFrameTimestamps[i] - video.currentTime);
+        if (d < minDiff) {
+          minDiff = d;
+          closestIdx = i;
+        }
       }
-      const onSeeked = () => {
-        video.removeEventListener('seeked', onSeeked);
-        resolve();
-      };
-      video.addEventListener('seeked', onSeeked);
-      video.currentTime = target;
-    });
+      const nextIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, closestIdx + direction));
+      video.currentTime = capturedFrameTimestamps[nextIdx];
+      return;
+    }
+
+    const step = getExactFrameStep();
+    const target = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * step));
+    video.currentTime = target;
   }
 
+  // =========================================================================
+  // 解決「AI 偵測失準」：改用播放式逐幀擷取（requestVideoFrameCallback）
+  // 徹底杜絕瀏覽器 seek 跳到關鍵幀 (Keyframe) 導致漏球、誤判的根源！
+  // =========================================================================
   function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
     const marginX = Math.floor(w * 0.14);
     const marginY = Math.floor(h * 0.16);
@@ -767,11 +802,12 @@
   }
 
   function extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, w, h, fpsScale) {
-    const pad = Math.ceil(7 * fpsScale);
+    const pad = Math.ceil(6 * fpsScale);
     const mask = new Uint8Array(w * h);
 
-    const lumaThresh = fpsScale >= 1.8 ? 138 : 148;
-    const diffThresh = fpsScale >= 1.8 ? 22 : 26;
+    // 放寬亮度門檻，避免室內/陰天 240fps 偏暗時漏抓白球
+    const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
+    const diffThresh = fpsScale >= 1.8 ? 18 : 22;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
@@ -791,9 +827,9 @@
     const candidates = [];
     const stack = new Int32Array(w * h);
 
-    const maxArea = Math.round(65 * fpsScale);
-    const minAspect = fpsScale >= 1.8 ? 0.22 : 0.35;
-    const maxAspect = fpsScale >= 1.8 ? 4.5 : 2.8;
+    const maxArea = Math.round(75 * fpsScale);
+    const minAspect = fpsScale >= 1.8 ? 0.18 : 0.3;
+    const maxAspect = fpsScale >= 1.8 ? 5.0 : 3.2;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
@@ -845,9 +881,9 @@
     return candidates;
   }
 
-  async function runAutoDetect() {
+  async function runPlaybackAutoDetect() {
     if (!video.src || !video.duration) {
-      return alert('請先拍攝或匯入投球影片！');
+      return alert('請先匯入或拍攝投球影片！');
     }
     if (isScanningAI) return;
 
@@ -866,61 +902,121 @@
     progWrap.classList.remove('hidden');
 
     try {
-      const { fps } = getFpsConfig();
+      const { fps, timelineMode } = getFpsConfig();
       const fpsScale = Math.max(1, 240 / Math.max(60, fps));
-      const maxHandshakeShift = Math.min(10, Math.round(6 * Math.sqrt(fpsScale)));
+      const maxHandshakeShift = Math.min(8, Math.round(5 * Math.sqrt(fpsScale)));
 
-      const step = getStepSeconds();
-      const scanDuration = Math.min(video.duration, 8.0);
-      const totalFrames = Math.floor(scanDuration / step);
-
-      if (totalFrames < 6) {
-        throw new Error('影片長度過短，無法進行軌跡追蹤。');
-      }
-
-      const procW = 192;
+      const procW = 200;
       const aspect = (video.videoHeight || 9) / (video.videoWidth || 16);
-      const procH = Math.max(108, Math.round(procW * aspect));
+      const procH = Math.max(112, Math.round(procW * aspect));
       const offCanvas = document.createElement('canvas');
       offCanvas.width = procW;
       offCanvas.height = procH;
       const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
+      // 回到影片開頭並以 1.0x 原速播放，利用 requestVideoFrameCallback 逐一接收解碼器吐出的每一張真實影格
+      video.currentTime = 0;
+      await new Promise((r) => {
+        const fn = () => { video.removeEventListener('seeked', fn); r(); };
+        video.addEventListener('seeked', fn);
+      });
+
       let prevLuma = null;
       const frameDetections = [];
+      const timestamps = [];
+      let frameCounter = 0;
+      const maxScanSec = Math.min(video.duration, 10.0);
 
-      for (let i = 0; i < totalFrames; i++) {
-        const t = i * step;
-        await seekToExact(t);
+      await new Promise((resolve) => {
+        let finished = false;
+        const finishScan = () => {
+          if (finished) return;
+          finished = true;
+          video.pause();
+          resolve();
+        };
 
-        offCtx.drawImage(video, 0, 0, procW, procH);
-        const imgData = offCtx.getImageData(0, 0, procW, procH).data;
-        const currLuma = new Uint8Array(procW * procH);
+        const processFrame = (now, metadata) => {
+          if (finished) return;
+          const mediaTime = metadata && typeof metadata.mediaTime === 'number'
+            ? metadata.mediaTime
+            : video.currentTime;
 
-        for (let p = 0, q = 0; p < imgData.length; p += 4, q++) {
-          currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
+          // 避免重複處理同一時間戳
+          if (timestamps.length === 0 || mediaTime > timestamps[timestamps.length - 1] + 0.0005) {
+            timestamps.push(mediaTime);
+            offCtx.drawImage(video, 0, 0, procW, procH);
+            const imgData = offCtx.getImageData(0, 0, procW, procH).data;
+            const currLuma = new Uint8Array(procW * procH);
+
+            for (let p = 0, q = 0; p < imgData.length; p += 4, q++) {
+              currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
+            }
+
+            if (prevLuma) {
+              const { dx, dy } = estimateHandShakeShift(prevLuma, currLuma, procW, procH, maxHandshakeShift);
+              const cands = extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, procW, procH, fpsScale);
+              frameDetections.push({ frameIdx: frameCounter, time: mediaTime, cands });
+            }
+
+            prevLuma = currLuma;
+            frameCounter++;
+
+            if (frameCounter % 5 === 0) {
+              const pct = Math.min(99, Math.round((mediaTime / maxScanSec) * 100));
+              progPct.textContent = `${pct}%`;
+              progFill.style.width = `${pct}%`;
+              progLabel.textContent = `逐幀真實解碼中：已擷取 ${frameCounter} 格 (${mediaTime.toFixed(2)}s)...`;
+            }
+          }
+
+          if (video.ended || mediaTime >= maxScanSec - 0.01) {
+            finishScan();
+          } else if ('requestVideoFrameCallback' in video) {
+            video.requestVideoFrameCallback(processFrame);
+          } else {
+            requestAnimationFrame(() => processFrame(performance.now(), null));
+          }
+        };
+
+        video.addEventListener('ended', finishScan, { once: true });
+        video.playbackRate = 1.0;
+        video.play().then(() => {
+          if ('requestVideoFrameCallback' in video) {
+            video.requestVideoFrameCallback(processFrame);
+          } else {
+            requestAnimationFrame(() => processFrame(performance.now(), null));
+          }
+        }).catch(() => finishScan());
+      });
+
+      // 儲存真實幀時間戳表並推算影片檔案真實幀率（例如 30fps 拉伸或 120/240fps 原生）
+      if (timestamps.length >= 5) {
+        capturedFrameTimestamps = timestamps;
+        const deltas = [];
+        for (let i = 1; i < timestamps.length; i++) {
+          const dt = timestamps[i] - timestamps[i - 1];
+          if (dt > 0.001 && dt < 0.1) deltas.push(dt);
         }
+        deltas.sort((a, b) => a - b);
+        const medianDt = deltas[Math.floor(deltas.length / 2)] || (1 / 30);
+        detectedVideoFps = Math.round(1 / medianDt);
 
-        if (prevLuma) {
-          const { dx, dy } = estimateHandShakeShift(prevLuma, currLuma, procW, procH, maxHandshakeShift);
-          const cands = extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, procW, procH, fpsScale);
-          frameDetections.push({ frameIdx: i, time: t, cands, dx, dy });
-        }
-
-        prevLuma = currLuma;
-
-        if (i % 4 === 0 || i === totalFrames - 1) {
-          const pct = Math.round(((i + 1) / totalFrames) * 100);
-          progPct.textContent = `${pct}%`;
-          progFill.style.width = `${pct}%`;
-          progLabel.textContent = `[${fps}fps] 防抖對齊與球體追蹤中 (${i + 1}/${totalFrames} 格)...`;
+        // 若檔案本身就是原生 120fps 或 240fps（沒有被拉伸成 30fps），自動幫使用者切換到對應的原生模式！
+        if (detectedVideoFps >= 200 && timelineMode === 'stretched') {
+          fpsSelect.value = '240|real';
+          syncPresetPills();
+        } else if (detectedVideoFps >= 100 && detectedVideoFps < 200 && timelineMode === 'stretched') {
+          fpsSelect.value = '120|real';
+          syncPresetPills();
         }
       }
 
-      const minStepX = 1.1 * Math.sqrt(fpsScale);
-      const maxSpeedPx = 28 * fpsScale;
-      const maxPredErr = 6.5 * Math.sqrt(fpsScale);
-      const minTrackPoints = fps <= 120 ? 3 : 4;
+      // 軌跡追蹤演算（放寬速度連續性容忍度，適應頭尾 1x 與中間 8x 變速切換）
+      const minStepX = 0.8 * Math.sqrt(fpsScale);
+      const maxSpeedPx = 36 * fpsScale;
+      const maxPredErr = 8.5 * Math.sqrt(fpsScale);
+      const minTrackPoints = 4;
 
       let bestTrack = [];
 
@@ -961,8 +1057,8 @@
                   bestScore = err;
                   bestMatch = {
                     pt: c,
-                    vx: vx * 0.65 + stepX * 0.35,
-                    vy: vy * 0.65 + stepY * 0.35
+                    vx: vx * 0.6 + stepX * 0.4,
+                    vy: vy * 0.6 + stepY * 0.4
                   };
                 }
               }
@@ -992,34 +1088,36 @@
       }
 
       if (bestTrack.length >= minTrackPoints) {
-        const detectedStart = snapToFrameGrid(Math.max(0, bestTrack[0].time - step));
-        const detectedEnd = snapToFrameGrid(Math.min(video.duration, bestTrack[bestTrack.length - 1].time + step));
+        const startIdx = Math.max(0, bestTrack[0].frameIdx - 1);
+        const endIdx = Math.min(capturedFrameTimestamps.length - 1, bestTrack[bestTrack.length - 1].frameIdx + 1);
 
-        startTime = detectedStart;
-        endTime = detectedEnd;
+        startTime = capturedFrameTimestamps[startIdx] ?? bestTrack[0].time;
+        endTime = capturedFrameTimestamps[endIdx] ?? bestTrack[bestTrack.length - 1].time;
         updateTimeDisplays();
         const res = recalculate();
 
         drawDetectedTrajectory(bestTrack, procW, procH);
-        await seekToExact(endTime);
+        video.currentTime = endTime;
 
         if (res) {
-          showToast(`⚡ AI 測速完成！估算初速 ${res.releaseKmh} km/h（可用下方 -1/+1 格微調）`);
+          showToast(`⚡ 逐幀解碼完成（共 ${timestamps.length} 格，檔案幀率 ${detectedVideoFps}fps）｜初速 ${res.releaseKmh} km/h`);
         } else {
-          showToast(`⚡ AI 已鎖定時間點，請確認距離與幀率設定`);
+          showToast(`⚡ 已鎖定軌跡，請確認幀率與距離設定`);
         }
       } else {
         alert(
-          `[${fps}fps 模式] 未能自動鎖定完整飛行軌跡（可能原因：背景過亮有白色干擾物、光線不足殘影過長，或角度過於正面）。\n\n建議改用「固定機位＋斜後方 30-45° 視角」拍攝，或直接用下方 1️⃣ / 2️⃣ 手動鎖定按鈕操作！`
+          `已完成逐幀解碼（共 ${timestamps.length} 格，偵測檔案幀率 ${detectedVideoFps}fps），但未能自動連成完整軌跡。\n\n建議：\n1. 使用底部「真實上一格 / 下一格」（現在已無跳格問題）精準對齊放球與進壘幀。\n2. 拍攝時避免背景有大面積白色牆壁或反光。`
         );
       }
     } catch (err) {
-      alert(`自動分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
+      alert(`分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
     } finally {
       isScanningAI = false;
       btnAi.disabled = false;
+      video.playbackRate = playbackRate;
       progWrap.classList.add('hidden');
       progFill.style.width = '0%';
+      updateScrubberUI();
     }
   }
 
@@ -1034,7 +1132,7 @@
     const scaleY = h / procH;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(167, 139, 250, 0.85)';
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.88)';
     ctx.lineWidth = Math.max(3, w * 0.004);
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
@@ -1063,37 +1161,26 @@
   }
 
   // =========================================================================
-  // 獨立鎖定與微調控制邏輯
+  // 手動鎖定與微調控制邏輯
   // =========================================================================
-  function stepVideoOnly(direction) {
-    if (!video.src || isScanningAI) return;
-    video.pause();
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    const stepSeconds = getStepSeconds();
-    const nextTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * stepSeconds));
-    video.currentTime = snapToFrameGrid(nextTime);
-  }
-
   function markStart() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
-    startTime = snapToFrameGrid(video.currentTime);
+    startTime = video.currentTime;
     updateTimeDisplays();
     const res = recalculate();
 
     if (res) {
       showToast(`🔥 已更新放球幀 (${startTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h`);
-    } else if (video.paused) {
-      showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，可安心按「下一格 ⏭」尋找${getEndPointNoun()}`);
     } else {
-      showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，看到球到位時點擊「2️⃣ 設為${getEndPointNoun()}」`);
+      showToast(`🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，接著找${getEndPointNoun()}`);
     }
   }
 
   function markEnd() {
     if (!video.src) return alert('請先拍攝或匯入投球影片！');
 
-    endTime = snapToFrameGrid(video.currentTime);
+    endTime = video.currentTime;
     if (!video.paused) {
       video.pause();
       document.getElementById('playPauseBtn').textContent = '▶ 播放';
@@ -1112,22 +1199,27 @@
 
   function nudgeMark(which, direction) {
     if (!video.src || isScanningAI) return;
-    const step = getStepSeconds();
     video.pause();
     document.getElementById('playPauseBtn').textContent = '▶ 播放';
 
     if (which === 'start' && startTime !== null) {
-      startTime = snapToFrameGrid(startTime + direction * step);
       video.currentTime = startTime;
-      updateTimeDisplays();
-      const res = recalculate();
-      showToast(`🎯 已微調放球幀至 ${startTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+      stepVideoExact(direction);
+      setTimeout(() => {
+        startTime = video.currentTime;
+        updateTimeDisplays();
+        const res = recalculate();
+        showToast(`🎯 已微調放球幀至 ${startTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+      }, 40);
     } else if (which === 'end' && endTime !== null) {
-      endTime = snapToFrameGrid(endTime + direction * step);
       video.currentTime = endTime;
-      updateTimeDisplays();
-      const res = recalculate();
-      showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+      stepVideoExact(direction);
+      setTimeout(() => {
+        endTime = video.currentTime;
+        updateTimeDisplays();
+        const res = recalculate();
+        showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : ''));
+      }, 40);
     }
   }
 
@@ -1253,39 +1345,38 @@
     document.getElementById('avgSpeedDisplay').textContent = `${avgKmh.toFixed(1)} km/h`;
     document.getElementById('flightTimeDisplay').textContent = `${realFlightSeconds.toFixed(3)} s (${frameCount} 格)`;
 
-    if (releaseKmh > 200) {
+    if (releaseKmh > 175) {
       hasAbnormalSpeed = true;
       heroBox.classList.add('warn-state');
       alertBox.classList.remove('hidden');
 
       if (timelineMode === 'stretched' && fps === 240) {
         recommendedFpsTarget = '120|stretched';
-        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，可能是 120fps 慢動作！';
-        document.getElementById('guardDesc').textContent =
-          '若這支影片是用 120fps 慢動作拍攝（或一般 60fps 錄影），請切換為 120fps 慢動作模式：';
+        document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏高），可能是 120fps 或部分落在 1x 區間！`;
+        document.getElementById('guardDesc').textContent = '若此片為 120fps 慢動作拍攝，請切換為 120fps 慢動作(4x)：';
         document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 120fps 慢動作(4x)';
-      } else if (timelineMode === 'stretched') {
-        recommendedFpsTarget = '60|real';
-        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，幀率可能設錯！';
-        document.getElementById('guardDesc').textContent =
-          '若這支影片是一般手機錄影（非慢動作），請切換為 60fps 一般流暢模式：';
-        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 60fps 一般錄影';
       } else {
         recommendedFpsTarget = '30|real';
-        document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速超過 200 km/h，請確認幀率！';
-        document.getElementById('guardDesc').textContent =
-          '若您的手機一般錄影為 30fps，請切換為 30fps 一般錄影模式：';
-        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 30fps 一般錄影';
+        document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏高），時間軸可能未拉伸！`;
+        document.getElementById('guardDesc').textContent = '若影片經過通訊軟體傳送或為原速時間軸，請切換為 30fps 原速：';
+        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 30fps 一般錄影(1x)';
       }
-    } else if (releaseKmh < 35 && timelineMode === 'real') {
+    } else if (releaseKmh < 40) {
       hasAbnormalSpeed = true;
       heroBox.classList.add('warn-state');
       alertBox.classList.remove('hidden');
-      recommendedFpsTarget = `${preferredSloMoFps}|stretched`;
-      document.getElementById('guardTitle').textContent = '⚠️ 偵測到球速偏低（低於 35 km/h）！';
-      document.getElementById('guardDesc').textContent =
-        `若這支影片是用手機「慢動作」拍攝的，請切換為 ${preferredSloMoFps}fps 慢動作模式以還原真實球速：`;
-      document.getElementById('guardFixBtn').textContent = `🔄 一鍵切換為 ${preferredSloMoFps}fps 慢動作模式`;
+
+      if (timelineMode === 'real') {
+        recommendedFpsTarget = '240|stretched';
+        document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏低），這支應該是慢動作拉伸影片！`;
+        document.getElementById('guardDesc').textContent = '手機慢動作匯入相簿時時間軸會被拉長 4x～8x，請切回慢動作拉伸模式：';
+        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 240fps 慢動作(8x)';
+      } else {
+        recommendedFpsTarget = '240|stretched';
+        document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏低），可能是 240fps 設成了 120fps！`;
+        document.getElementById('guardDesc').textContent = '若您是用 240fps 拍攝，請切換為 240fps 慢動作(8x)：';
+        document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 240fps 慢動作(8x)';
+      }
     } else {
       hasAbnormalSpeed = false;
       heroBox.classList.remove('warn-state');
@@ -1325,7 +1416,7 @@
     const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
     playbackRate = rates[nextIdx];
     video.playbackRate = playbackRate;
-    document.getElementById('slowMoBtn').textContent = `速度: ${playbackRate}x`;
+    document.getElementById('slowMoBtn').textContent = `預覽速度: ${playbackRate}x`;
   }
 
   function getFpsConfig() {
@@ -1345,11 +1436,11 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert(`請先使用「🤖 AI 自動偵測」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+      return alert(`請先使用「🤖 逐幀播放 AI 偵測」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
-      const proceed = confirm(`目前計算球速為 ${calc.releaseKmh} km/h（數值異常，可能是幀率設定不符）。確定仍要儲存這筆數據嗎？`);
+      const proceed = confirm(`目前計算球速為 ${calc.releaseKmh} km/h（數值可能異常）。確定仍要儲存這筆數據嗎？`);
       if (!proceed) return;
     }
 
