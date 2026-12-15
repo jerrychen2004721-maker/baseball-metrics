@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 投球測速分析 (精準幀校準版)</title>
+  <title>Pitching Lab | 投球測速分析 (高精準對齊版)</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -370,7 +370,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">精準幀校準測速儀</span>
+    <span class="badge">高精準幀對齊測速儀</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -408,7 +408,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已修正放球與進壘幀偏早問題，支援偏移格數微調</small>
+      <small>已修正揮臂誤判與掃描延遲補償（預設 +3 / +4 格）</small>
     </div>
   </div>
 
@@ -511,23 +511,33 @@
         <option value="30|real">30fps 一般錄影/LINE壓縮(1x)</option>
       </select>
     </div>
-    <!-- 新增：AI 偵測起終點補償格數，解決放球與進壘視覺偏早問題 -->
     <div class="field">
-      <label for="aiStartOffset">AI 放球幀補償</label>
-      <select id="aiStartOffset" onchange="applyAiOffsetsIfAvailable()">
-        <option value="-1">-1 格 (更早)</option>
-        <option value="0">0 格 (偵測首點)</option>
-        <option value="1" selected>+1 格 (修正偏早)</option>
-        <option value="2">+2 格 (延後 2 格)</option>
+      <label for="aiStartOffset">AI 放球幀補償 (即時跳轉)</label>
+      <select id="aiStartOffset" onchange="applyAiOffsetsIfAvailable('start')">
+        <option value="-2">-2 格</option>
+        <option value="-1">-1 格</option>
+        <option value="0">0 格 (原始偵測)</option>
+        <option value="1">+1 格</option>
+        <option value="2">+2 格</option>
+        <option value="3" selected>+3 格 (修正偏早)</option>
+        <option value="4">+4 格</option>
+        <option value="5">+5 格</option>
+        <option value="6">+6 格</option>
+        <option value="8">+8 格</option>
       </select>
     </div>
     <div class="field">
-      <label for="aiEndOffset">AI 進壘幀補償</label>
-      <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable()">
-        <option value="0">0 格 (偵測末點)</option>
-        <option value="1">+1 格 (延後 1 格)</option>
-        <option value="2" selected>+2 格 (補手套遮蔽)</option>
-        <option value="3">+3 格 (延後 3 格)</option>
+      <label for="aiEndOffset">AI 進壘幀補償 (即時跳轉)</label>
+      <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable('end')">
+        <option value="0">0 格 (原始偵測)</option>
+        <option value="1">+1 格</option>
+        <option value="2">+2 格</option>
+        <option value="3">+3 格</option>
+        <option value="4" selected>+4 格 (補手套遮蔽)</option>
+        <option value="5">+5 格</option>
+        <option value="6">+6 格</option>
+        <option value="8">+8 格</option>
+        <option value="10">+10 格</option>
       </select>
     </div>
   </div>
@@ -858,8 +868,8 @@
     const pad = Math.ceil(5 * fpsScale);
     const mask = new Uint8Array(w * h);
 
-    const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
-    const diffThresh = fpsScale >= 1.8 ? 18 : 22;
+    const lumaThresh = fpsScale >= 1.8 ? 132 : 142;
+    const diffThresh = fpsScale >= 1.8 ? 20 : 24;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
@@ -879,9 +889,10 @@
     const candidates = [];
     const stack = new Int32Array(w * h);
 
-    const maxArea = Math.round(60 * fpsScale);
-    const minAspect = fpsScale >= 1.8 ? 0.18 : 0.3;
-    const maxAspect = fpsScale >= 1.8 ? 5.0 : 3.2;
+    // 限制最大面積，避免把手腕/白色衣袖當成球
+    const maxArea = Math.round(45 * fpsScale);
+    const minAspect = fpsScale >= 1.8 ? 0.22 : 0.35;
+    const maxAspect = fpsScale >= 1.8 ? 4.2 : 2.8;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
@@ -933,7 +944,7 @@
     return candidates;
   }
 
-  function applyAiOffsetsIfAvailable() {
+  function applyAiOffsetsIfAvailable(previewTarget = null) {
     if (lastAiRawStartIdx === null || lastAiRawEndIdx === null || capturedFrameTimestamps.length === 0) return;
 
     const startOffset = parseInt(document.getElementById('aiStartOffset').value, 10) || 0;
@@ -946,8 +957,20 @@
     endTime = capturedFrameTimestamps[finalEndIdx];
     updateTimeDisplays();
     const res = recalculate();
+
+    // 調整補償選單時，同步把影片跳轉到該幀畫面方便即時肉眼對齊
+    if (previewTarget === 'start') {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+      video.currentTime = startTime;
+    } else if (previewTarget === 'end') {
+      video.pause();
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
+      video.currentTime = endTime;
+    }
+
     if (res) {
-      showToast(`🎯 已套用幀補償 (放球 ${startOffset >= 0 ? '+' : ''}${startOffset}格 / 進壘 ${endOffset >= 0 ? '+' : ''}${endOffset}格)｜初速 ${res.releaseKmh} km/h`);
+      showToast(`🎯 已更新補償 (放球 ${startOffset >= 0 ? '+' : ''}${startOffset}格 / 進壘 ${endOffset >= 0 ? '+' : ''}${endOffset}格)｜初速 ${res.releaseKmh} km/h`);
     }
   }
 
@@ -1001,7 +1024,6 @@
       let prevLuma = null;
       const frameDetections = [];
       const timestamps = [];
-      let frameCounter = 0;
 
       const totalScanSpan = Math.max(0.1, video.duration - scanStartSec);
 
@@ -1021,6 +1043,7 @@
             : video.currentTime;
 
           if (timestamps.length === 0 || mediaTime > timestamps[timestamps.length - 1] + 0.0005) {
+            const currentIdx = timestamps.length;
             timestamps.push(mediaTime);
             offCtx.drawImage(video, 0, 0, procW, procH);
             const imgData = offCtx.getImageData(0, 0, procW, procH).data;
@@ -1033,18 +1056,18 @@
             if (prevLuma) {
               const { dx, dy } = estimateHandShakeShift(prevLuma, currLuma, procW, procH, maxHandshakeShift);
               const cands = extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, procW, procH, fpsScale);
-              frameDetections.push({ frameIdx: frameCounter, time: mediaTime, cands });
+              // 嚴格對應 timestamps[currentIdx]，消除原本的 1 格索引錯位
+              frameDetections.push({ frameIdx: currentIdx, time: mediaTime, cands });
             }
 
             prevLuma = currLuma;
-            frameCounter++;
 
-            if (frameCounter % 8 === 0) {
+            if (timestamps.length % 8 === 0) {
               const elapsed = Math.max(0, mediaTime - scanStartSec);
               const pct = Math.min(99, Math.round((elapsed / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`;
               progFill.style.width = `${pct}%`;
-              progLabel.textContent = `解碼中：${mediaTime.toFixed(1)}s / ${video.duration.toFixed(1)}s (${frameCounter} 格)`;
+              progLabel.textContent = `解碼中：${mediaTime.toFixed(1)}s / ${video.duration.toFixed(1)}s (${timestamps.length} 格)`;
             }
           }
 
@@ -1088,9 +1111,10 @@
         }
       }
 
-      const minStepX = 0.65 * Math.sqrt(fpsScale);
+      // 提高初始位移門檻，過濾掉揮臂前擺期（手臂移動較慢）誤判成放球
+      const minStepX = 1.15 * Math.sqrt(fpsScale);
       const maxSpeedPx = 30 * fpsScale;
-      const maxPredErr = 7.0 * Math.sqrt(fpsScale);
+      const maxPredErr = 6.5 * Math.sqrt(fpsScale);
       const minTrackPoints = 4;
 
       let bestTrack = [];
@@ -1163,7 +1187,6 @@
       }
 
       if (bestTrack.length >= minTrackPoints) {
-        // 紀錄原始偵測到的首尾幀索引，並套用使用者設定的補償格數（修正起終點視覺偏早）
         lastAiRawStartIdx = bestTrack[0].frameIdx;
         lastAiRawEndIdx = bestTrack[bestTrack.length - 1].frameIdx;
 
@@ -1182,7 +1205,7 @@
         video.currentTime = endTime;
 
         if (res) {
-          showToast(`⚡ 掃描完成（已套用 +${startOffset}/+${endOffset} 格補償）｜初速 ${res.releaseKmh} km/h`);
+          showToast(`⚡ 掃描完成（補償 +${startOffset}/+${endOffset} 格）｜初速 ${res.releaseKmh} km/h`);
         } else {
           showToast(`⚡ 已鎖定軌跡，請確認幀率與距離設定`);
         }
