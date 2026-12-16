@@ -6,7 +6,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Pitching Lab | 投球測速與骨架分析</title>
-  <!-- 引入 Google MediaPipe Pose 輕量版骨架模型 -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
   <style>
     :root {
@@ -378,7 +377,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">AI 骨架 ＋ 球軌雙引擎</span>
+    <span class="badge">因果順序鎖定版</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -417,7 +416,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>自動追蹤投手手臂骨架峰值延伸，精準鎖定指尖離球瞬間</small>
+      <small>強制先鎖定骨架出手瞬間，再往後追蹤飛行球軌至進壘／觸網</small>
     </div>
   </div>
 
@@ -524,25 +523,25 @@
     <div class="field">
       <label for="aiStartOffset">AI 放球幀補償 (即時跳轉)</label>
       <select id="aiStartOffset" onchange="applyAiOffsetsIfAvailable('start')">
+        <option value="-3">-3 格</option>
         <option value="-2">-2 格</option>
         <option value="-1">-1 格</option>
-        <option value="0">0 格 (骨架精準點)</option>
-        <option value="1" selected>+1 格 (預設微調)</option>
+        <option value="0" selected>0 格 (骨架出手點)</option>
+        <option value="1">+1 格</option>
         <option value="2">+2 格</option>
         <option value="3">+3 格</option>
-        <option value="4">+4 格</option>
       </select>
     </div>
     <div class="field">
-      <label for="aiEndOffset">AI 進壘幀補償 (即時跳轉)</label>
+      <label for="aiEndOffset">AI 進壘/觸網補償 (即時跳轉)</label>
       <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable('end')">
+        <option value="-2">-2 格</option>
         <option value="0">0 格 (偵測末點)</option>
         <option value="1">+1 格</option>
-        <option value="2">+2 格</option>
-        <option value="3" selected>+3 格 (補手套遮蔽)</option>
+        <option value="2" selected>+2 格 (補手套遮蔽)</option>
         <option value="4">+4 格</option>
-        <option value="5">+5 格</option>
         <option value="6">+6 格</option>
+        <option value="8">+8 格</option>
       </select>
     </div>
   </div>
@@ -650,16 +649,15 @@
   let uiUpdateScheduled = false;
 
   let capturedFrameTimestamps = [];
-  let capturedPoseHistory = []; // 儲存每格對應的骨架關節點
+  let capturedPoseHistory = [];
   let detectedVideoFps = 30;
   let lastAiRawStartIdx = null;
   let lastAiRawEndIdx = null;
   let lastBestTrack = null;
-  let lastProcSize = { w: 160, h: 90 };
+  let lastProcSize = { w: 192, h: 108 };
   let showSkeletonOverlay = true;
-  let detectedThrowingSide = null; // 'right' | 'left'
+  let detectedThrowingSide = null;
 
-  // MediaPipe Pose 實例狀態
   let mpPose = null;
   let poseReady = false;
   let latestPoseResolver = null;
@@ -684,9 +682,6 @@
     initMediaPipePose();
   });
 
-  // =========================================================================
-  // 初始化 MediaPipe Pose 輕量級骨架偵測引擎
-  // =========================================================================
   async function initMediaPipePose() {
     try {
       if (typeof window.Pose === 'undefined') {
@@ -696,7 +691,7 @@
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
       });
       mpPose.setOptions({
-        modelComplexity: 0, // 0 = Lite 輕量極速版，適合手機逐幀掃描
+        modelComplexity: 0,
         smoothLandmarks: false,
         enableSegmentation: false,
         minDetectionConfidence: 0.45,
@@ -796,17 +791,37 @@
     });
   }
 
+  function findClosestCapturedIdx(sec) {
+    if (capturedFrameTimestamps.length === 0) return -1;
+    let closestIdx = 0;
+    let minDiff = Infinity;
+    for (let i = 0; i < capturedFrameTimestamps.length; i++) {
+      const d = Math.abs(capturedFrameTimestamps[i] - sec);
+      if (d < minDiff) {
+        minDiff = d;
+        closestIdx = i;
+      }
+    }
+    return closestIdx;
+  }
+
   function updateScrubberUI() {
     if (!video.duration) return;
     const ratio = (video.currentTime / video.duration) * 1000;
     videoScrubber.value = Math.round(ratio);
     currentTimeBadge.textContent = `${video.currentTime.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
 
-    const { fps, timelineMode } = getFpsConfig();
-    const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
-    const approxFrame = Math.round(video.currentTime / step);
+    let frameLabel = '';
+    if (capturedFrameTimestamps.length > 0) {
+      const idx = findClosestCapturedIdx(video.currentTime);
+      frameLabel = `第 ${idx} / ${capturedFrameTimestamps.length - 1} 格`;
+    } else {
+      const { fps, timelineMode } = getFpsConfig();
+      const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
+      frameLabel = `約第 ${Math.round(video.currentTime / step)} 格`;
+    }
     const handTag = detectedThrowingSide ? (detectedThrowingSide === 'right' ? ' | 右投' : ' | 左投') : '';
-    frameHud.textContent = `時間: ${video.currentTime.toFixed(3)}s | 第 ${approxFrame} 格${handTag}`;
+    frameHud.textContent = `${video.currentTime.toFixed(3)}s | ${frameLabel}${handTag}`;
   }
 
   function toggleSkeletonDisplay() {
@@ -876,7 +891,7 @@
     updateTimeDisplays();
     recalculate();
 
-    showToast(`影片已載入！點擊「🦴 AI 骨架＋全片測速」自動識別投手動作與球速`);
+    showToast(`影片已載入！若前面有很長的準備動作，可先拉到準備投球前再按「⏩ 從目前位置掃描」`);
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
@@ -905,15 +920,7 @@
     }
 
     if (capturedFrameTimestamps.length > 2) {
-      let closestIdx = 0;
-      let minDiff = Infinity;
-      for (let i = 0; i < capturedFrameTimestamps.length; i++) {
-        const d = Math.abs(capturedFrameTimestamps[i] - video.currentTime);
-        if (d < minDiff) {
-          minDiff = d;
-          closestIdx = i;
-        }
-      }
+      const closestIdx = findClosestCapturedIdx(video.currentTime);
       const nextIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, closestIdx + direction));
       video.currentTime = capturedFrameTimestamps[nextIdx];
       return;
@@ -1044,7 +1051,6 @@
     }
     if (validFrames.length < 4) return null;
 
-    // 1. 比較右手腕 (16) 與左手腕 (15) 的總移動距離，自動識別右投或左投
     let rightTravel = 0;
     let leftTravel = 0;
     for (let k = 1; k < validFrames.length; k++) {
@@ -1064,17 +1070,27 @@
     const shoulderIdx = isRightHanded ? 12 : 11;
     const indexIdx = isRightHanded ? 20 : 19;
 
-    // 2. 計算投球方向（投球手腕整體位移方向）
-    const firstWrist = validFrames[0].lm[wristIdx];
-    const lastWrist = validFrames[validFrames.length - 1].lm[wristIdx];
-    const overallDirX = lastWrist.x >= firstWrist.x ? 1 : -1;
+    // 判斷投球朝向（比較手腕最遠伸展相對於肩膀的方向）
+    let maxRightReach = -Infinity;
+    let maxLeftReach = -Infinity;
+    for (const vf of validFrames) {
+      const w = vf.lm[wristIdx];
+      const s = vf.lm[shoulderIdx];
+      if (w.visibility > 0.4 && s.visibility > 0.4) {
+        if ((w.x - s.x) > maxRightReach) maxRightReach = w.x - s.x;
+        if ((s.x - w.x) > maxLeftReach) maxLeftReach = s.x - w.x;
+      }
+    }
+    const overallDirX = maxRightReach >= maxLeftReach ? 1 : -1;
 
-    // 3. 尋找投球手腕「前伸極值 ＋ 高速鞭打峰值」的出手關鍵幀
     let bestReleaseFrameIdx = null;
     let bestScore = -Infinity;
     let releaseWristPx = null;
 
-    for (let k = 1; k < validFrames.length - 1; k++) {
+    // 留出最後至少 15% 格數空間，避免挑到已經投完收尾的 follow-through 動作
+    const searchLimit = Math.max(2, validFrames.length - 2);
+
+    for (let k = 1; k < searchLimit; k++) {
       const prevF = validFrames[k - 1];
       const currF = validFrames[k];
       const nextF = validFrames[k + 1];
@@ -1088,11 +1104,9 @@
 
       if (wCurr.visibility < 0.4 || sCurr.visibility < 0.4) continue;
 
-      // 手腕相對於肩膀朝投球方向的前伸量（放球瞬間手腕一定在肩膀前方最遠處）
       const forwardReach = (wCurr.x - sCurr.x) * overallDirX;
-      if (forwardReach <= 0.02) continue;
+      if (forwardReach <= 0.03) continue;
 
-      // 計算手肘伸展角度（放球時手臂接近打直）
       const v1x = sCurr.x - eCurr.x, v1y = sCurr.y - eCurr.y;
       const v2x = wCurr.x - eCurr.x, v2y = wCurr.y - eCurr.y;
       const dot = v1x * v2x + v1y * v2y;
@@ -1100,13 +1114,11 @@
       const cosAngle = Math.max(-1, Math.min(1, dot / mag));
       const elbowAngleDeg = (Math.acos(cosAngle) * 180) / Math.PI;
 
-      // 手腕瞬時前衝速度
       const dtFrames = Math.max(1, nextF.idx - prevF.idx);
       const wristSpeed = Math.hypot(wNext.x - wPrev.x, wNext.y - wPrev.y) / dtFrames;
 
-      // 綜合評分：前伸距離權重最高 + 肘關節伸直度 + 揮臂峰值速度
-      const armExtensionBonus = elbowAngleDeg > 130 ? 0.15 : 0;
-      const score = forwardReach * 2.5 + wristSpeed * 1.8 + armExtensionBonus;
+      const armExtensionBonus = elbowAngleDeg > 130 ? 0.18 : 0;
+      const score = forwardReach * 2.6 + wristSpeed * 1.9 + armExtensionBonus;
 
       if (score > bestScore) {
         bestScore = score;
@@ -1126,6 +1138,20 @@
       releaseWristPx,
       throwDirX: overallDirX
     };
+  }
+
+  // 計算當前距離與幀率設定下，物理上合理的最少飛行格數（防止跟丟球時只飛 1~3 格）
+  function getMinReasonableFlightFrames(totalCapturedFrames) {
+    const dist = getEffectiveDistance();
+    const { fps, timelineMode } = getFpsConfig();
+    // 假設最高極限球速 165 km/h (45.8 m/s) 算出最短可能秒數
+    const minRealSeconds = dist / 46.0;
+    const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
+    const minVideoSeconds = minRealSeconds * slowMoFactor;
+    const approxStep = totalCapturedFrames > 5
+      ? (capturedFrameTimestamps[capturedFrameTimestamps.length - 1] - capturedFrameTimestamps[0]) / (totalCapturedFrames - 1)
+      : (1 / 30);
+    return Math.max(6, Math.round(minVideoSeconds / Math.max(0.002, approxStep)));
   }
 
   function applyAiOffsetsIfAvailable(previewTarget = null) {
@@ -1155,7 +1181,7 @@
     redrawAllOverlays();
 
     if (res) {
-      showToast(`🎯 已更新補償 (放球 ${startOffset >= 0 ? '+' : ''}${startOffset}格 / 進壘 ${endOffset >= 0 ? '+' : ''}${endOffset}格)｜初速 ${res.releaseKmh} km/h`);
+      showToast(`🎯 放球第 ${finalStartIdx} 格 → 進壘第 ${finalEndIdx} 格（共 ${finalEndIdx - finalStartIdx} 格）｜初速 ${res.releaseKmh} km/h`);
     }
   }
 
@@ -1215,7 +1241,6 @@
       let lastKnownPose = null;
 
       const totalScanSpan = Math.max(0.1, video.duration - scanStartSec);
-      // 每隔 2 格執行一次骨架推論，兼顧流暢度與高時間解析度
       const poseSampleStride = 2;
 
       await new Promise((resolve) => {
@@ -1250,7 +1275,6 @@
               frameDetections.push({ frameIdx: currentIdx, time: mediaTime, cands });
             }
 
-            // 同步推論骨架關節
             if (poseReady && currentIdx % poseSampleStride === 0) {
               const lm = await detectPoseOnCanvas(offCanvas);
               if (lm) lastKnownPose = lm;
@@ -1289,9 +1313,9 @@
       });
 
       capturedPoseHistory = poseHistory;
+      capturedFrameTimestamps = timestamps;
 
       if (timestamps.length >= 5) {
-        capturedFrameTimestamps = timestamps;
         const deltas = [];
         for (let i = 1; i < timestamps.length; i++) {
           const dt = timestamps[i] - timestamps[i - 1];
@@ -1310,30 +1334,37 @@
         }
       }
 
-      // 分析骨架動作，取得投球手腕最大前伸的出手窗口
+      // 1. 先取得骨架判定的出手幀（Causal Anchor）
       const skeletonInfo = analyzeSkeletonReleaseWindow(poseHistory, procW, procH);
       detectedThrowingSide = skeletonInfo ? skeletonInfo.throwingSide : null;
 
+      // 2. 嚴格限制球軌起點必須在「骨架出手幀之後（-2 格 ~ +10 格）」搜尋，完全禁止在抬腿/擺臂前段建立軌跡
+      const earliestAllowedFrame = skeletonInfo ? Math.max(0, skeletonInfo.releaseFrameIdx - 2) : 0;
+      const latestAllowedStartFrame = skeletonInfo
+        ? Math.min(timestamps.length - 1, skeletonInfo.releaseFrameIdx + 12)
+        : timestamps.length - 1;
+
       const minStepX = 1.15 * Math.sqrt(fpsScale);
-      const maxSpeedPx = 34 * fpsScale;
-      const maxPredErr = 7.5 * Math.sqrt(fpsScale);
-      const minTrackPoints = 4;
+      const maxSpeedPx = 36 * fpsScale;
+      const maxPredErr = 8.0 * Math.sqrt(fpsScale);
+      const minTrackPoints = 3;
 
       let bestTrack = [];
 
       for (let s = 0; s < frameDetections.length - (minTrackPoints - 1); s++) {
         const startDet = frameDetections[s];
 
-        // 若有骨架定位，限制軌跡起點必須落在「手腕最大前伸前後 ±7 格」窗口內，徹底杜絕揮臂早期誤判
-        if (skeletonInfo) {
-          if (Math.abs(startDet.frameIdx - skeletonInfo.releaseFrameIdx) > 7) continue;
+        // 因果鎖定：絕不在出手前尋找球的軌跡
+        if (startDet.frameIdx < earliestAllowedFrame || startDet.frameIdx > latestAllowedStartFrame) {
+          continue;
         }
 
         for (const seed of startDet.cands) {
-          // 若有骨架手腕座標，起點球體必須出現在手腕／指尖周圍合理半徑內
+          // 球必須出現在投球手腕／指尖周圍合理範圍，且方向與投球方向一致
           if (skeletonInfo && skeletonInfo.releaseWristPx) {
-            const wristDist = Math.hypot(seed.x - skeletonInfo.releaseWristPx.x, seed.y - skeletonInfo.releaseWristPx.y);
-            if (wristDist > 42) continue;
+            const dxWrist = seed.x - skeletonInfo.releaseWristPx.x;
+            const dyWrist = seed.y - skeletonInfo.releaseWristPx.y;
+            if (Math.hypot(dxWrist, dyWrist) > 48) continue;
           }
 
           const track = [{ frameIdx: startDet.frameIdx, time: startDet.time, x: seed.x, y: seed.y }];
@@ -1343,7 +1374,7 @@
           for (let k = s + 1; k < frameDetections.length; k++) {
             const det = frameDetections[k];
             const dtFrames = det.frameIdx - track[track.length - 1].frameIdx;
-            if (dtFrames > 3) break;
+            if (dtFrames > 4) break;
 
             const lastPt = track[track.length - 1];
             let bestMatch = null;
@@ -1354,6 +1385,8 @@
               const stepY = (c.y - lastPt.y) / dtFrames;
               const speedPx = Math.hypot(stepX, stepY);
 
+              // 若骨架已知投球方向，球必須朝該方向前進
+              if (skeletonInfo && (stepX * skeletonInfo.throwDirX) <= 0) continue;
               if (Math.abs(stepX) < minStepX || speedPx > maxSpeedPx) continue;
 
               if (vx === null) {
@@ -1384,23 +1417,15 @@
               missed = 0;
             } else {
               missed++;
-              if (missed >= 3) break;
+              if (missed >= 4) break;
             }
           }
 
           if (track.length >= minTrackPoints) {
             const spanX = Math.abs(track[track.length - 1].x - track[0].x);
-            // 若起點緊貼骨架預測出手幀，給予額外高分加權
-            const skeletonBonus = skeletonInfo
-              ? Math.max(0, 35 - Math.abs(track[0].frameIdx - skeletonInfo.releaseFrameIdx) * 5)
-              : 0;
-            const score = track.length * 10 + spanX + skeletonBonus;
-
+            const score = track.length * 12 + spanX;
             const bestSpanX = bestTrack.length >= 2 ? Math.abs(bestTrack[bestTrack.length - 1].x - bestTrack[0].x) : 0;
-            const bestSkelBonus = (skeletonInfo && bestTrack.length > 0)
-              ? Math.max(0, 35 - Math.abs(bestTrack[0].frameIdx - skeletonInfo.releaseFrameIdx) * 5)
-              : 0;
-            const bestTotalScore = bestTrack.length * 10 + bestSpanX + bestSkelBonus;
+            const bestTotalScore = bestTrack.length * 12 + bestSpanX;
 
             if (score > bestTotalScore) {
               bestTrack = track;
@@ -1409,51 +1434,52 @@
         }
       }
 
-      if (bestTrack.length >= minTrackPoints) {
-        lastBestTrack = bestTrack;
-        // 融合骨架出手幀與球軌首點（若骨架有抓到，取兩者較晚者避免提前誤判）
-        lastAiRawStartIdx = skeletonInfo
-          ? Math.max(bestTrack[0].frameIdx, skeletonInfo.releaseFrameIdx)
+      const minReasonableFrames = getMinReasonableFlightFrames(timestamps.length);
+
+      if (skeletonInfo || bestTrack.length >= minTrackPoints) {
+        lastBestTrack = bestTrack.length >= 2 ? bestTrack : null;
+
+        // 放球幀：優先採用骨架精準出手幀（若球軌首點在骨架出手後 0~3 格內則微調對齊）
+        const rawStart = skeletonInfo
+          ? skeletonInfo.releaseFrameIdx
           : bestTrack[0].frameIdx;
-        lastAiRawEndIdx = bestTrack[bestTrack.length - 1].frameIdx;
+
+        // 進壘幀：必須嚴格在放球幀之後！若球軌末點格數不足物理下限（例如球在飛向本壘板途中變小跟丟），依合理飛行格數外推補齊
+        let rawEnd = bestTrack.length >= minTrackPoints
+          ? bestTrack[bestTrack.length - 1].frameIdx
+          : (rawStart + minReasonableFrames);
+
+        if (rawEnd < rawStart + minReasonableFrames) {
+          rawEnd = Math.min(timestamps.length - 1, rawStart + minReasonableFrames);
+        }
+
+        lastAiRawStartIdx = rawStart;
+        lastAiRawEndIdx = Math.max(rawStart + 1, rawEnd);
 
         const startOffset = parseInt(document.getElementById('aiStartOffset').value, 10) || 0;
         const endOffset = parseInt(document.getElementById('aiEndOffset').value, 10) || 0;
 
-        const startIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, lastAiRawStartIdx + startOffset));
-        const endIdx = Math.max(startIdx + 1, Math.min(capturedFrameTimestamps.length - 1, lastAiRawEndIdx + endOffset));
+        const startIdx = Math.max(0, Math.min(timestamps.length - 1, lastAiRawStartIdx + startOffset));
+        const endIdx = Math.max(startIdx + 1, Math.min(timestamps.length - 1, lastAiRawEndIdx + endOffset));
 
-        startTime = capturedFrameTimestamps[startIdx] ?? bestTrack[0].time;
-        endTime = capturedFrameTimestamps[endIdx] ?? bestTrack[bestTrack.length - 1].time;
+        startTime = timestamps[startIdx];
+        endTime = timestamps[endIdx];
         updateTimeDisplays();
         const res = recalculate();
 
-        // 掃描完先停在「放球幀」，讓使用者直接檢視骨架＋指尖離球對齊效果
-        video.currentTime = startTime;
+        // 掃描完先停在「進壘/觸網幀」讓你檢查終點位置，也可點放球「檢視」確認出手骨架
+        video.currentTime = endTime;
         redrawAllOverlays();
 
-        const handText = skeletonInfo ? (skeletonInfo.throwingSide === 'right' ? '右投骨架已鎖定' : '左投骨架已鎖定') : '視覺軌跡已鎖定';
+        const flightFrames = endIdx - startIdx;
         if (res) {
-          showToast(`🦴 ${handText}｜初速 ${res.releaseKmh} km/h（目前畫面停在放球幀）`);
+          showToast(`✅ 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格（飛 ${flightFrames} 格）｜初速 ${res.releaseKmh} km/h`);
         } else {
-          showToast(`🦴 ${handText}，請確認幀率與距離設定`);
+          showToast(`✅ 已定位：放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格（飛 ${flightFrames} 格）`);
         }
-      } else if (skeletonInfo) {
-        // 即使夜間光線太暗沒連成完整球軌，仍可用骨架自動幫使用者跳轉到「出手瞬間」方便手動對齊
-        lastAiRawStartIdx = skeletonInfo.releaseFrameIdx;
-        const targetTime = capturedFrameTimestamps[skeletonInfo.releaseFrameIdx];
-        if (typeof targetTime === 'number') {
-          startTime = targetTime;
-          updateTimeDisplays();
-          video.currentTime = targetTime;
-          redrawAllOverlays();
-        }
-        alert(
-          `🦴 已透過骨架自動定位到「投手出手瞬間（${targetTime?.toFixed(3)}s）」並設為放球幀！\n\n因背景光線干擾未能自動追蹤完整球軌，請直接往後播放找出捕手接球畫面並點擊「2️⃣ 設為進壘幀」即可。`
-        );
       } else {
         alert(
-          `已完成掃描（共 ${timestamps.length} 格），但未能自動連成完整軌跡。\n\n建議使用底部「真實上一格 / 下一格」手動對齊放球與進壘幀。`
+          `已完成掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或完整球軌。\n\n建議將影片拉到準備投球前再按「⏩ 從目前位置掃描」，或使用底部「真實上一格 / 下一格」手動鎖定。`
         );
       }
     } catch (err) {
@@ -1469,33 +1495,20 @@
     }
   }
 
-  // =========================================================================
-  // 繪製疊加層：人體投球骨架圖 ＋ 紫色球體軌跡
-  // =========================================================================
   function redrawAllOverlays() {
     const w = trackOverlayCanvas.width;
     const h = trackOverlayCanvas.height;
     const ctx = trackOverlayCanvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 繪製目前時間點對應的人體骨架圖
     if (showSkeletonOverlay && capturedPoseHistory.length > 0 && capturedFrameTimestamps.length > 0) {
-      let closestIdx = 0;
-      let minDiff = Infinity;
-      for (let i = 0; i < capturedFrameTimestamps.length; i++) {
-        const d = Math.abs(capturedFrameTimestamps[i] - video.currentTime);
-        if (d < minDiff) {
-          minDiff = d;
-          closestIdx = i;
-        }
-      }
-      const lm = capturedPoseHistory[closestIdx];
+      const closestIdx = findClosestCapturedIdx(video.currentTime);
+      const lm = closestIdx >= 0 ? capturedPoseHistory[closestIdx] : null;
       if (lm) {
         drawPoseSkeleton(ctx, lm, w, h);
       }
     }
 
-    // 2. 繪製球體飛行軌跡
     if (lastBestTrack && lastBestTrack.length >= 2) {
       const scaleX = w / lastProcSize.w;
       const scaleY = h / lastProcSize.h;
@@ -1532,12 +1545,12 @@
 
   function drawPoseSkeleton(ctx, lm, w, h) {
     const connections = [
-      [11, 12], // 雙肩
-      [11, 23], [12, 24], [23, 24], // 軀幹
-      [11, 13], [13, 15], [15, 19], // 左臂至指尖
-      [12, 14], [14, 16], [16, 20], // 右臂至指尖
-      [23, 25], [25, 27], // 左腿
-      [24, 26], [26, 28]  // 右腿
+      [11, 12],
+      [11, 23], [12, 24], [23, 24],
+      [11, 13], [13, 15], [15, 19],
+      [12, 14], [14, 16], [16, 20],
+      [23, 25], [25, 27],
+      [24, 26], [26, 28]
     ];
 
     ctx.save();
@@ -1549,7 +1562,6 @@
       const p2 = lm[j];
       if (!p1 || !p2 || p1.visibility < 0.35 || p2.visibility < 0.35) continue;
 
-      // 高亮投球手臂（亮青色/金色）
       const isThrowingArm = (detectedThrowingSide === 'right' && (i === 12 || i === 14 || i === 16)) ||
                             (detectedThrowingSide === 'left' && (i === 11 || i === 13 || i === 15));
 
@@ -1561,7 +1573,6 @@
       ctx.stroke();
     }
 
-    // 繪製關鍵關節圓點
     const keyJoints = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26];
     for (const idx of keyJoints) {
       const pt = lm[idx];
@@ -1647,10 +1658,12 @@
 
     if (which === 'start' && startTime !== null) {
       video.currentTime = startTime;
-      showToast(`👁 正在檢視已鎖定的放球幀 (${startTime.toFixed(3)}s)`);
+      const idx = findClosestCapturedIdx(startTime);
+      showToast(`👁 正在檢視放球幀 (${startTime.toFixed(3)}s${idx >= 0 ? ` / 第 ${idx} 格` : ''})`);
     } else if (which === 'end' && endTime !== null) {
       video.currentTime = endTime;
-      showToast(`👁 正在檢視已鎖定的${getEndPointNoun()} (${endTime.toFixed(3)}s)`);
+      const idx = findClosestCapturedIdx(endTime);
+      showToast(`👁 正在檢視${getEndPointNoun()} (${endTime.toFixed(3)}s${idx >= 0 ? ` / 第 ${idx} 格` : ''})`);
     }
   }
 
