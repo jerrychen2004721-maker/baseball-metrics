@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 側面短距對網 AI 測速儀</title>
+  <title>Pitching Lab | 投球測速與骨架分析</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
   <style>
     :root {
@@ -150,7 +150,6 @@
     }
     .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
 
-    /* 側面對網專屬：虛擬球網線調整列 */
     .net-line-control {
       background: rgba(16, 185, 129, 0.12);
       border: 1px solid rgba(16, 185, 129, 0.45);
@@ -403,11 +402,11 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">側面短距對網強化版</span>
+    <span class="badge">3幀差分＋局部FPS校準版</span>
   </div>
   <div class="mode-tabs">
-    <button class="mode-btn" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
-    <button class="mode-btn active" id="btnModeNet" onclick="setMode('net')">側面短距對網 (5.0m)</button>
+    <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
+    <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">側面短距對網 (5.0m)</button>
   </div>
 </header>
 
@@ -420,7 +419,7 @@
     </label>
     <label class="cta-btn cta-shoot" id="labelCameraShoot">
       <span>🎥 直接拍攝 (60fps)</span>
-      <small>側面固定機身橫拍</small>
+      <small>一般流暢模式</small>
       <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
     </label>
   </div>
@@ -442,12 +441,11 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>側面模式支援<b>虛擬球網線</b>，球穿越綠線瞬間精準鎖定觸網幀</small>
+      <small>已啟用 <b>3 幀差分濾雜訊</b> 與 <b>投球區段局部 FPS 校準</b></small>
     </div>
   </div>
 
-  <!-- 側面短距對網專屬：可拖曳虛擬球網線滑桿 -->
-  <div class="net-line-control" id="netLineControlBox">
+  <div class="net-line-control hidden" id="netLineControlBox">
     <div class="net-line-header">
       <span>🥅 虛擬球網位置（請把綠色虛線對準畫面中的球網）</span>
       <span id="netLinePctLabel">85%</span>
@@ -458,7 +456,7 @@
   <div class="ai-detect-box">
     <div class="ai-btn-grid">
       <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
-        <span>🦴 AI 骨架＋球網測速</span>
+        <span>🦴 AI 3幀差分＋骨架測速</span>
         <small>從 0.00s 掃到影片結尾</small>
       </button>
       <button type="button" class="btn-ai btn-ai-sub" id="btnAutoDetectFromHere" onclick="runPlaybackAutoDetect(true)">
@@ -469,7 +467,7 @@
 
     <div class="ai-progress-wrap hidden" id="aiProgressWrap">
       <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
-        <span id="aiProgressLabel">正在逐幀分析骨架與橫向球軌...</span>
+        <span id="aiProgressLabel">正在逐幀分析骨架與 3 幀差分...</span>
         <span id="aiProgressPct">0%</span>
       </div>
       <div class="ai-progress-bar-bg">
@@ -494,7 +492,7 @@
 
 <div class="card">
   <div class="speed-hero" id="speedHeroBox">
-    <div class="speed-label" id="heroSpeedLabel">短距出手初速（依側面水平距離計算）</div>
+    <div class="speed-label" id="heroSpeedLabel">估算出手初速（對齊測速槍標準）</div>
     <div class="speed-main" id="releaseSpeedDisplay">--.- <span>km/h</span></div>
     <div style="font-size:0.82rem; color:#94a3b8;" id="releaseMphDisplay">--.- mph</div>
 
@@ -540,7 +538,7 @@
       <label for="pitcherHeight">投手身高 (cm)</label>
       <input type="number" id="pitcherHeight" value="178" min="120" max="220" inputmode="numeric" oninput="recalculate()" />
     </div>
-    <div class="field" id="netDistField">
+    <div class="field hidden" id="netDistField">
       <label for="netBackFootDist">後腳距網 (m)</label>
       <input type="number" id="netBackFootDist" value="5.0" min="2.0" max="15.0" step="0.1" inputmode="decimal" oninput="recalculate()" />
     </div>
@@ -568,11 +566,11 @@
       </select>
     </div>
     <div class="field">
-      <label for="aiEndOffset">AI 觸網/進壘補償 (即時跳轉)</label>
+      <label for="aiEndOffset">AI 進壘/觸網補償 (即時跳轉)</label>
       <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable('end')">
         <option value="-2">-2 格</option>
         <option value="-1">-1 格</option>
-        <option value="0" selected>0 格 (穿網瞬間)</option>
+        <option value="0" selected>0 格 (偵測末點)</option>
         <option value="1">+1 格</option>
         <option value="2">+2 格</option>
         <option value="4">+4 格</option>
@@ -580,13 +578,13 @@
     </div>
   </div>
   <div class="info-pill" id="distanceSummary">
-    後腳距網 <b>5.00m</b> − 放球延伸 <b>1.69m</b> = 實際飛行 <b>3.31m</b>
+    成棒標準 <b>18.44m</b> − 放球延伸 <b>1.69m</b> = 實際飛行 <b>16.75m</b>
   </div>
 </div>
 
 <div class="card">
   <div class="card-title">
-    <span id="chartCardTitle">📊 短距對網測速統計</span>
+    <span id="chartCardTitle">📊 牛棚測速統計</span>
     <button class="btn btn-sm" onclick="exportCSV()">📥 匯出 CSV</button>
   </div>
   <div class="stats-summary">
@@ -656,7 +654,7 @@
 
       <div class="mark-card mark-card-end">
         <button type="button" class="mark-main-btn" onclick="markEnd()">
-          <span id="endPointLabel">2️⃣ 設為觸網幀</span>
+          <span id="endPointLabel">2️⃣ 設為進壘幀</span>
           <small id="endTimeDisplay">--.--- s (未設定)</small>
         </button>
         <div class="mark-nudge-row">
@@ -670,8 +668,8 @@
 </div>
 
 <script>
-  let currentMode = 'net';
-  let netLineRatio = 0.85; // 虛擬球網線的水平比例位置 (0.05 ~ 0.95)
+  let currentMode = 'bullpen';
+  let netLineRatio = 0.85;
   let startTime = null;
   let endTime = null;
   let playbackRate = 0.25;
@@ -712,7 +710,7 @@
     video.playbackRate = playbackRate;
     syncPresetPills();
     updateNetLinePosition(85);
-    setMode('net');
+    setMode('bullpen');
     renderRecords();
     updateTimeDisplays();
     initMediaPipePose();
@@ -933,11 +931,7 @@
     updateTimeDisplays();
     recalculate();
 
-    showToast(
-      currentMode === 'net'
-        ? `影片已載入！請先拖動「🥅 虛擬球網位置」對準球網，再點擊「🦴 AI 骨架＋球網測速」`
-        : `影片已載入！點擊「🦴 AI 骨架＋球網測速」自動分析`
-    );
+    showToast(`影片已載入！已啟用 3 幀差分濾雜訊＋投球區段 FPS 校準，直接點擊 AI 測速即可`);
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
@@ -1008,22 +1002,32 @@
     return { dx: bestDx, dy: bestDy };
   }
 
-  function extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, w, h, fpsScale) {
+  // =========================================================================
+  // 核心升級 1：3 幀差分法（prevLuma, currLuma, nextLuma）濾除固定反光與雜訊
+  // =========================================================================
+  function extractWhiteBallCandidates3Frame(prevLuma, currLuma, nextLuma, dxPrev, dyPrev, dxNext, dyNext, w, h, fpsScale) {
     const pad = Math.ceil(5 * fpsScale);
     const mask = new Uint8Array(w * h);
 
-    const lumaThresh = fpsScale >= 1.8 ? 130 : 140;
-    const diffThresh = fpsScale >= 1.8 ? 19 : 23;
+    const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
+    const diffThresh = fpsScale >= 1.8 ? 16 : 20;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
-        const px = x + dx;
-        const py = y + dy;
-        if (px < 0 || px >= w || py < 0 || py >= h) continue;
         const idx = y * w + x;
         const cVal = currLuma[idx];
-        const pVal = prevLuma[py * w + px];
-        if (cVal > lumaThresh && (cVal - pVal) > diffThresh) {
+        if (cVal <= lumaThresh) continue;
+
+        const px1 = x + dxPrev, py1 = y + dyPrev;
+        const px2 = x - dxNext, py2 = y - dyNext;
+        if (px1 < 0 || px1 >= w || py1 < 0 || py1 >= h) continue;
+        if (px2 < 0 || px2 >= w || py2 < 0 || py2 >= h) continue;
+
+        const pVal = prevLuma[py1 * w + px1];
+        const nVal = nextLuma[py2 * w + px2];
+
+        // 真正飛行的球：必須同時比「上一格」亮，也比「下一格」亮（只在目前格出現）
+        if ((cVal - pVal) > diffThresh && (cVal - nVal) > diffThresh) {
           mask[idx] = 1;
         }
       }
@@ -1033,9 +1037,9 @@
     const candidates = [];
     const stack = new Int32Array(w * h);
 
-    const maxArea = Math.round(48 * fpsScale);
-    const minAspect = fpsScale >= 1.8 ? 0.22 : 0.35;
-    const maxAspect = fpsScale >= 1.8 ? 4.2 : 2.8;
+    const maxArea = Math.round(52 * fpsScale);
+    const minAspect = fpsScale >= 1.8 ? 0.22 : 0.32;
+    const maxAspect = fpsScale >= 1.8 ? 4.2 : 3.0;
 
     for (let y = pad; y < h - pad; y++) {
       for (let x = pad; x < w - pad; x++) {
@@ -1087,6 +1091,39 @@
     return candidates;
   }
 
+  // =========================================================================
+  // 核心升級 2：只取「投球出手前後局部區段」計算真實 FPS（避免被前段 1x 原速拉偏）
+  // =========================================================================
+  function computeLocalPitchFps(timestamps, releaseFrameIdx) {
+    if (timestamps.length < 5) return 30;
+
+    let startI = 1;
+    let endI = timestamps.length;
+    if (releaseFrameIdx !== null && releaseFrameIdx >= 0) {
+      startI = Math.max(1, releaseFrameIdx - 8);
+      endI = Math.min(timestamps.length, releaseFrameIdx + 40);
+    }
+
+    const deltas = [];
+    for (let i = startI; i < endI; i++) {
+      const dt = timestamps[i] - timestamps[i - 1];
+      if (dt > 0.001 && dt < 0.1) deltas.push(dt);
+    }
+
+    // 若局部樣本太少，退回整段計算
+    if (deltas.length < 4) {
+      for (let i = 1; i < timestamps.length; i++) {
+        const dt = timestamps[i] - timestamps[i - 1];
+        if (dt > 0.001 && dt < 0.1) deltas.push(dt);
+      }
+    }
+    if (deltas.length === 0) return 30;
+
+    deltas.sort((a, b) => a - b);
+    const medianDt = deltas[Math.floor(deltas.length / 2)];
+    return Math.round(1 / medianDt);
+  }
+
   function analyzeSkeletonReleaseWindow(poseHistory, procW, procH) {
     const validFrames = [];
     for (let i = 0; i < poseHistory.length; i++) {
@@ -1113,7 +1150,6 @@
     const shoulderIdx = isRightHanded ? 12 : 11;
     const indexIdx = isRightHanded ? 20 : 19;
 
-    // 判斷投球方向：在側面模式下可直接比對肩膀與虛擬球網線的相對位置
     let overallDirX = 1;
     if (currentMode === 'net') {
       const midFrame = validFrames[Math.floor(validFrames.length / 2)];
@@ -1189,23 +1225,16 @@
     };
   }
 
-  // 側面短距模式：依據球軌速度計算穿越「虛擬球網線」的精準幀索引
   function computeNetLineCrossingFrame(track, netXProc, throwDirX, maxFrameIdx) {
     if (!track || track.length < 2) return null;
 
-    // 1. 若軌跡已經直接跨越虛擬球網線，找出第一個跨過線的點
     for (let i = 1; i < track.length; i++) {
       const prev = track[i - 1];
       const curr = track[i];
-      if (throwDirX > 0 && prev.x <= netXProc && curr.x >= netXProc) {
-        return curr.frameIdx;
-      }
-      if (throwDirX < 0 && prev.x >= netXProc && curr.x <= netXProc) {
-        return curr.frameIdx;
-      }
+      if (throwDirX > 0 && prev.x <= netXProc && curr.x >= netXProc) return curr.frameIdx;
+      if (throwDirX < 0 && prev.x >= netXProc && curr.x <= netXProc) return curr.frameIdx;
     }
 
-    // 2. 若球在接近球網前消失，用整條橫向軌跡的平均水平速度線性外推至虛擬球網線
     const first = track[0];
     const last = track[track.length - 1];
     const dtFrames = last.frameIdx - first.frameIdx;
@@ -1316,7 +1345,12 @@
         });
       }
 
-      let prevLuma = null;
+      // 3 幀滑動緩衝區（prev2Luma, prev1Luma, currLuma）用來計算中間格 prev1 的 3 幀差分
+      let prev2Luma = null;
+      let prev1Luma = null;
+      let prev1Idx = -1;
+      let prev1Time = 0;
+
       const frameDetections = [];
       const timestamps = [];
       const poseHistory = [];
@@ -1351,10 +1385,17 @@
               currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
             }
 
-            if (prevLuma) {
-              const { dx, dy } = estimateHandShakeShift(prevLuma, currLuma, procW, procH, maxHandshakeShift);
-              const cands = extractWhiteBallCandidates(prevLuma, currLuma, dx, dy, procW, procH, fpsScale);
-              frameDetections.push({ frameIdx: currentIdx, time: mediaTime, cands });
+            // 當滑動緩衝區集滿 3 格（prev2, prev1, curr），針對中間格 prev1 進行 3 幀差分偵測
+            if (prev2Luma && prev1Luma) {
+              const shiftPrev = estimateHandShakeShift(prev2Luma, prev1Luma, procW, procH, maxHandshakeShift);
+              const shiftNext = estimateHandShakeShift(prev1Luma, currLuma, procW, procH, maxHandshakeShift);
+              const cands = extractWhiteBallCandidates3Frame(
+                prev2Luma, prev1Luma, currLuma,
+                shiftPrev.dx, shiftPrev.dy,
+                shiftNext.dx, shiftNext.dy,
+                procW, procH, fpsScale
+              );
+              frameDetections.push({ frameIdx: prev1Idx, time: prev1Time, cands });
             }
 
             if (poseReady && currentIdx % poseSampleStride === 0) {
@@ -1363,14 +1404,17 @@
             }
             poseHistory.push(lastKnownPose);
 
-            prevLuma = currLuma;
+            prev2Luma = prev1Luma;
+            prev1Luma = currLuma;
+            prev1Idx = currentIdx;
+            prev1Time = mediaTime;
 
             if (timestamps.length % 6 === 0) {
               const elapsed = Math.max(0, mediaTime - scanStartSec);
               const pct = Math.min(99, Math.round((elapsed / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`;
               progFill.style.width = `${pct}%`;
-              progLabel.textContent = `${poseReady ? '🦴 骨架＋橫向球軌分析中' : '👁 橫向球軌分析中'}：${mediaTime.toFixed(1)}s`;
+              progLabel.textContent = `${poseReady ? '🦴 3幀差分＋骨架分析中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
             }
           }
 
@@ -1397,34 +1441,26 @@
       capturedPoseHistory = poseHistory;
       capturedFrameTimestamps = timestamps;
 
-      if (timestamps.length >= 5) {
-        const deltas = [];
-        for (let i = 1; i < timestamps.length; i++) {
-          const dt = timestamps[i] - timestamps[i - 1];
-          if (dt > 0.001 && dt < 0.1) deltas.push(dt);
-        }
-        deltas.sort((a, b) => a - b);
-        const medianDt = deltas[Math.floor(deltas.length / 2)] || (1 / 30);
-        detectedVideoFps = Math.round(1 / medianDt);
-
-        if (detectedVideoFps >= 200 && timelineMode === 'stretched') {
-          fpsSelect.value = '240|real';
-          syncPresetPills();
-        } else if (detectedVideoFps >= 100 && detectedVideoFps < 200 && timelineMode === 'stretched') {
-          fpsSelect.value = '120|real';
-          syncPresetPills();
-        }
-      }
-
+      // 1. 先分析骨架出手幀
       const skeletonInfo = analyzeSkeletonReleaseWindow(poseHistory, procW, procH);
       detectedThrowingSide = skeletonInfo ? skeletonInfo.throwingSide : null;
+
+      // 2. 只取「投球出手前後局部區段」計算真實 FPS，徹底排除前段 1x 準備動作干擾
+      detectedVideoFps = computeLocalPitchFps(timestamps, skeletonInfo ? skeletonInfo.releaseFrameIdx : null);
+
+      if (detectedVideoFps >= 200 && timelineMode === 'stretched') {
+        fpsSelect.value = '240|real';
+        syncPresetPills();
+      } else if (detectedVideoFps >= 100 && detectedVideoFps < 200 && timelineMode === 'stretched') {
+        fpsSelect.value = '120|real';
+        syncPresetPills();
+      }
 
       const earliestAllowedFrame = skeletonInfo ? Math.max(0, skeletonInfo.releaseFrameIdx - 2) : 0;
       const latestAllowedStartFrame = skeletonInfo
         ? Math.min(timestamps.length - 1, skeletonInfo.releaseFrameIdx + 12)
         : timestamps.length - 1;
 
-      // 側面對網模式強化：要求水平位移顯著大於垂直位移，過濾身體與手臂上下動作
       const strictLateral = (currentMode === 'net');
       const minStepX = (strictLateral ? 1.8 : 1.15) * Math.sqrt(fpsScale);
       const maxSpeedPx = 40 * fpsScale;
@@ -1522,7 +1558,6 @@
           ? skeletonInfo.releaseFrameIdx
           : bestTrack[0].frameIdx;
 
-        // 側面短距模式：優先用「球軌穿越虛擬球網線」計算精準觸網幀
         let rawEnd = null;
         if (currentMode === 'net' && bestTrack.length >= 2) {
           const netXProc = netLineRatio * procW;
@@ -1559,13 +1594,13 @@
 
         const flightFrames = endIdx - startIdx;
         if (res) {
-          showToast(`✅ 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格（飛 ${flightFrames} 格）｜初速 ${res.releaseKmh} km/h`);
+          showToast(`✅ [3幀差分｜局部 ${detectedVideoFps}fps] 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格（飛 ${flightFrames} 格）｜${res.releaseKmh} km/h`);
         } else {
-          showToast(`✅ 已定位：放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格（飛 ${flightFrames} 格）`);
+          showToast(`✅ [局部 ${detectedVideoFps}fps] 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格`);
         }
       } else {
         alert(
-          `已完成掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或橫向球軌。\n\n建議：\n1. 確認虛擬球網綠線已對準球網\n2. 使用底部「真實上一格 / 下一格」手動對齊`
+          `已完成 3 幀差分掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或完整球軌。\n\n建議將影片拉到準備投球前再按「⏩ 從目前位置掃描」，或使用底部「真實上一格 / 下一格」手動對齊。`
         );
       }
     } catch (err) {
@@ -1588,7 +1623,6 @@
     const ctx = trackOverlayCanvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 側面短距對網模式：繪製綠色「虛擬球網線」
     if (currentMode === 'net') {
       const netX = netLineRatio * w;
       ctx.save();
@@ -1603,13 +1637,11 @@
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(16, 185, 129, 0.95)';
       ctx.font = `bold ${Math.max(14, Math.round(h * 0.036))}px sans-serif`;
-      const label = '球網線';
       const textX = netLineRatio > 0.8 ? netX - Math.max(54, w * 0.08) : netX + 8;
-      ctx.fillText(label, textX, Math.max(28, h * 0.08));
+      ctx.fillText('球網線', textX, Math.max(28, h * 0.08));
       ctx.restore();
     }
 
-    // 2. 繪製目前時間點對應的人體骨架圖
     if (showSkeletonOverlay && capturedPoseHistory.length > 0 && capturedFrameTimestamps.length > 0) {
       const closestIdx = findClosestCapturedIdx(video.currentTime);
       const lm = closestIdx >= 0 ? capturedPoseHistory[closestIdx] : null;
@@ -1618,7 +1650,6 @@
       }
     }
 
-    // 3. 繪製橫向球軌
     if (lastBestTrack && lastBestTrack.length >= 2) {
       const scaleX = w / lastProcSize.w;
       const scaleY = h / lastProcSize.h;
@@ -1975,7 +2006,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert(`請先使用「🦴 AI 骨架＋球網測速」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+      return alert(`請先使用「🦴 AI 3幀差分＋骨架測速」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
