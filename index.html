@@ -402,7 +402,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">手腕速度峰值＋手套接球峰值版</span>
+    <span class="badge">相對甩臂速度＋手套接球峰值版</span>
   </div>
   <div class="mode-tabs">
     <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
@@ -441,7 +441,7 @@
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已啟用 <b>手腕速度峰值</b>、<b>3 幀差分</b> 與 <b>手套接球峰值偵測</b></small>
+      <small>已啟用 <b>相對甩臂速度</b>、<b>3 幀差分</b> 與 <b>手套接球峰值偵測</b></small>
     </div>
   </div>
 
@@ -456,7 +456,7 @@
   <div class="ai-detect-box">
     <div class="ai-btn-grid">
       <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
-        <span>🦴 AI 速度峰值＋手套接球</span>
+        <span>🦴 AI 相對甩臂＋手套接球</span>
         <small>從 0.00s 掃到影片結尾</small>
       </button>
       <button type="button" class="btn-ai btn-ai-sub" id="btnAutoDetectFromHere" onclick="runPlaybackAutoDetect(true)">
@@ -926,7 +926,7 @@
     updateTimeDisplays();
     recalculate();
 
-    showToast(`影片已載入！已啟用手腕速度峰值、3 幀差分與手套接球峰值偵測`);
+    showToast(`影片已載入！已啟用相對甩臂速度、3 幀差分與手套接球峰值偵測`);
   }
 
   document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
@@ -1104,13 +1104,13 @@
     return grid;
   }
 
-  // 修正版：改以「投球手腕向前速度峰值 (Peak Forward Velocity)」為錨點，徹底避開準備動作提早數十幀
+  // 修正版 1：扣除肩膀前衝速度，改用「手腕相對於肩膀的甩臂速度峰值」鎖定真正出手點
   function analyzeSkeletonReleaseWindow(poseHistory, procW, procH) {
     const validFrames = [];
     for (let i = 0; i < poseHistory.length; i++) {
       if (poseHistory[i]) validFrames.push({ idx: i, lm: poseHistory[i] });
     }
-    if (validFrames.length < 6) return null;
+    if (validFrames.length < 8) return null;
 
     let rightTravel = 0;
     let leftTravel = 0;
@@ -1149,40 +1149,48 @@
       overallDirX = maxRightReach >= maxLeftReach ? 1 : -1;
     }
 
-    let peakVelIdx = null;
-    let maxForwardVel = -Infinity;
+    let peakIdx = null;
+    let maxRelScore = -Infinity;
     let peakWristPx = null;
 
-    for (let k = 2; k < validFrames.length - 1; k++) {
+    for (let k = 2; k < validFrames.length - 2; k++) {
       const fPrev = validFrames[k - 1];
       const fCurr = validFrames[k];
       const fNext = validFrames[k + 1];
 
       const wPrev = fPrev.lm[wristIdx];
+      const sPrev = fPrev.lm[shoulderIdx];
       const wCurr = fCurr.lm[wristIdx];
-      const wNext = fNext.lm[wristIdx];
       const sCurr = fCurr.lm[shoulderIdx];
+      const wNext = fNext.lm[wristIdx];
+      const sNext = fNext.lm[shoulderIdx];
       const tipCurr = fCurr.lm[indexIdx] || wCurr;
 
       if (wCurr.visibility < 0.45 || sCurr.visibility < 0.45) continue;
 
-      const dtFrames = Math.max(1, fNext.idx - fPrev.idx);
-      const forwardVel = ((wNext.x - wPrev.x) * overallDirX) / dtFrames;
-      const forwardReach = (wCurr.x - sCurr.x) * overallDirX;
+      const relReachPrev = (wPrev.x - sPrev.x) * overallDirX;
+      const relReachCurr = (wCurr.x - sCurr.x) * overallDirX;
+      const relReachNext = (wNext.x - sNext.x) * overallDirX;
 
-      if (forwardReach > -0.02 && forwardVel > maxForwardVel) {
-        maxForwardVel = forwardVel;
-        peakVelIdx = fCurr.idx;
-        peakWristPx = {
-          x: ((wCurr.x + tipCurr.x) * 0.5) * procW,
-          y: ((wCurr.y + tipCurr.y) * 0.5) * procH
-        };
+      const dtFrames = Math.max(1, fNext.idx - fPrev.idx);
+      const relForwardVel = (relReachNext - relReachPrev) / dtFrames;
+
+      if (relReachCurr > 0.04 && relForwardVel > 0) {
+        const score = relForwardVel * 3.0 + relReachCurr * 1.2;
+        if (score > maxRelScore) {
+          maxRelScore = score;
+          peakIdx = fCurr.idx;
+          peakWristPx = {
+            x: ((wCurr.x + tipCurr.x) * 0.5) * procW,
+            y: ((wCurr.y + tipCurr.y) * 0.5) * procH
+          };
+        }
       }
     }
 
-    if (peakVelIdx === null) return null;
+    if (peakIdx === null) return null;
 
-    const releaseFrameIdx = Math.min(poseHistory.length - 1, peakVelIdx + 1);
+    const releaseFrameIdx = Math.min(poseHistory.length - 1, peakIdx + 2);
 
     return {
       throwingSide: isRightHanded ? 'right' : 'left',
@@ -1192,7 +1200,7 @@
     };
   }
 
-  // 修正版：排除投手身體區域，只在捕手側（前進方向半邊）搜尋手套撞擊能量峰值
+  // 修正版 2：以真實出手幀為起點，對齊 18.44m 牛棚合理時間窗（0.42s ~ 0.78s）搜尋捕手撞擊峰值
   function detectMittPopFrame(motionGrids, timestamps, rawStartIdx, bestTrack, procW, procH, gridCols, gridRows) {
     if (!motionGrids || motionGrids.length < 5 || timestamps.length < 10) return null;
 
@@ -1200,21 +1208,20 @@
     const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
     const startSec = timestamps[rawStartIdx] ?? 0;
 
-    const minEndSec = startSec + 0.36 * slowMoFactor;
-    const maxEndSec = startSec + 0.68 * slowMoFactor;
+    const minEndSec = startSec + 0.42 * slowMoFactor;
+    const maxEndSec = startSec + 0.78 * slowMoFactor;
 
     let targetCol = Math.floor(gridCols / 2);
     let targetRow = Math.floor(gridRows / 2);
-    let radiusCols = 1;
-    let radiusRows = 1;
+    let radiusCols = 2;
+    let radiusRows = 2;
 
     if (bestTrack && bestTrack.length >= 2) {
       const last = bestTrack[bestTrack.length - 1];
       targetCol = Math.max(0, Math.min(gridCols - 1, Math.floor((last.x / procW) * gridCols)));
       targetRow = Math.max(0, Math.min(gridRows - 1, Math.floor((last.y / procH) * gridRows)));
-    } else {
-      radiusCols = 2;
-      radiusRows = 2;
+      radiusCols = 1;
+      radiusRows = 1;
     }
 
     let bestFrameIdx = null;
@@ -1242,7 +1249,7 @@
       }
     }
 
-    if (bestFrameIdx !== null && maxEnergy > 1800) {
+    if (bestFrameIdx !== null && maxEnergy > 1500) {
       return bestFrameIdx;
     }
     return null;
@@ -1473,7 +1480,7 @@
               const pct = Math.min(99, Math.round((elapsed / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`;
               progFill.style.width = `${pct}%`;
-              progLabel.textContent = `${poseReady ? '🦴 3幀差分＋速度峰值分析中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
+              progLabel.textContent = `${poseReady ? '🦴 3幀差分＋相對甩臂分析中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
             }
           }
 
@@ -2067,7 +2074,7 @@
   function savePitchRecord() {
     const calc = recalculate();
     if (!calc) {
-      return alert(`請先使用「🦴 AI 速度峰值＋手套接球」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+      return alert(`請先使用「🦴 AI 相對甩臂＋手套接球」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     }
 
     if (hasAbnormalSpeed) {
