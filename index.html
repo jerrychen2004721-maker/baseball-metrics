@@ -496,7 +496,7 @@
     <div class="speed-main" id="releaseSpeedDisplay">--.- <span>km/h</span></div>
     <div style="font-size:0.82rem; color:#94a3b8;" id="releaseMphDisplay">--.- mph</div>
 
-    <div class="speed-sub-grid">
+    <div class="speed-sub-grid" id="avgSpeedSubGrid">
       <div>
         <div class="sub-stat-label">整段平均速度</div>
         <div class="sub-stat-val" id="avgSpeedDisplay">--.- km/h</div>
@@ -1921,6 +1921,7 @@
     document.getElementById('heightField').classList.remove('hidden');
     document.getElementById('netDistField').classList.toggle('hidden', isBullpen);
     document.getElementById('netLineControlBox').classList.toggle('hidden', isBullpen);
+    document.getElementById('avgSpeedSubGrid').classList.toggle('hidden', !isBullpen);
 
     document.getElementById('heroSpeedLabel').textContent = isBullpen
       ? '估算出手初速（對齊測速槍標準）'
