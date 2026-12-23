@@ -275,6 +275,62 @@
     }
     .pitch-chip.active { border-color: #fff; color: #fff; background: #26334d; }
 
+    /* 選手資料夾選擇列 */
+    .folder-bar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 10px;
+      background: #0f1522;
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 6px 8px;
+    }
+    .folder-bar select {
+      flex: 1;
+      min-height: 36px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+      background: #1e293b;
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .folder-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .folder-pill {
+      padding: 5px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--card-border);
+      background: #0f1522;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .folder-pill.active {
+      background: var(--secondary);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .player-tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
     /* 上傳影片勾選列 */
     .upload-video-check {
       display: flex;
@@ -514,6 +570,13 @@
     <button class="pitch-chip" data-type="指叉球" data-color="#a855f7">🟣 指叉球</button>
   </div>
 
+  <!-- 選手資料夾指定列 -->
+  <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">📁 儲存至選手資料夾：</div>
+  <div class="folder-bar">
+    <select id="savePlayerSelect"></select>
+    <button type="button" class="btn btn-sm btn-blue" onclick="promptNewPlayerFolder()">➕ 新增選手</button>
+  </div>
+
   <label class="upload-video-check">
     <input type="checkbox" id="chkUploadVideo" />
     <span>☁️ 同時上傳目前慢動作影片至 Firebase 雲端影片庫</span>
@@ -608,11 +671,16 @@
       <button class="btn btn-danger btn-sm" onclick="clearRecords()">🗑 清空</button>
     </div>
   </div>
+
+  <!-- 資料夾篩選標籤 -->
+  <div class="folder-pills" id="folderFilterPills"></div>
+
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th>#</th>
+          <th>選手</th>
           <th>時間</th>
           <th>模式</th>
           <th>球種</th>
@@ -717,6 +785,9 @@
   let poseReady = false;
   let latestPoseResolver = null;
 
+  // 選手資料夾狀態
+  let customFolders = JSON.parse(localStorage.getItem('pitching_lab_folders_v1') || '["未分類"]');
+  let activeFilterFolder = 'ALL'; // 'ALL' 或特定選手名稱
   let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
 
   const video = document.getElementById('videoPlayer');
@@ -733,10 +804,70 @@
     syncPresetPills();
     updateNetLinePosition(85);
     setMode('bullpen');
+    syncFoldersUI();
     renderRecords();
     updateTimeDisplays();
     initMediaPipePose();
   });
+
+  // 取得所有選手資料夾（合併自訂資料夾 + 雲端紀錄已存在的選手名稱）
+  function getAllFolderNames() {
+    const set = new Set(['未分類', ...customFolders]);
+    records.forEach(r => {
+      if (r.playerName && String(r.playerName).trim()) set.add(String(r.playerName).trim());
+    });
+    return Array.from(set);
+  }
+
+  function syncFoldersUI() {
+    const folders = getAllFolderNames();
+    const saveSelect = document.getElementById('savePlayerSelect');
+    const prevSaveVal = saveSelect.value || '未分類';
+
+    saveSelect.innerHTML = folders.map(name => `<option value="${name}">${name === '未分類' ? '📁 未分類' : '👤 ' + name}</option>`).join('');
+    saveSelect.value = folders.includes(prevSaveVal) ? prevSaveVal : '未分類';
+
+    const pillsWrap = document.getElementById('folderFilterPills');
+    let pillsHtml = `<button type="button" class="folder-pill ${activeFilterFolder === 'ALL' ? 'active' : ''}" onclick="setFilterFolder('ALL')">📁 全部選手 (${records.length})</button>`;
+    folders.forEach(name => {
+      const count = records.filter(r => (r.playerName || '未分類') === name).length;
+      if (count > 0 || name === '未分類' || customFolders.includes(name)) {
+        pillsHtml += `<button type="button" class="folder-pill ${activeFilterFolder === name ? 'active' : ''}" onclick="setFilterFolder('${name.replace(/'/g, "\\'")}')">${name === '未分類' ? '📂' : '👤'} ${name} (${count})</button>`;
+      }
+    });
+    pillsWrap.innerHTML = pillsHtml;
+  }
+
+  function setFilterFolder(folderName) {
+    activeFilterFolder = folderName;
+    if (folderName !== 'ALL') {
+      const saveSelect = document.getElementById('savePlayerSelect');
+      if (saveSelect) saveSelect.value = folderName;
+    }
+    syncFoldersUI();
+    renderRecords();
+  }
+
+  function promptNewPlayerFolder() {
+    const name = prompt('請輸入新選手／資料夾名稱（例如：王小明）：');
+    if (!name) return;
+    const clean = name.trim();
+    if (!clean) return;
+    if (!customFolders.includes(clean)) {
+      customFolders.push(clean);
+      localStorage.setItem('pitching_lab_folders_v1', JSON.stringify(customFolders));
+    }
+    activeFilterFolder = clean;
+    syncFoldersUI();
+    document.getElementById('savePlayerSelect').value = clean;
+    renderRecords();
+    showToast(`📁 已建立並切換至選手資料夾「${clean}」`);
+  }
+
+  function getFilteredRecords() {
+    if (activeFilterFolder === 'ALL') return records;
+    return records.filter(r => (r.playerName || '未分類') === activeFilterFolder);
+  }
 
   function updateNetLinePosition(val) {
     netLineRatio = Math.max(0.05, Math.min(0.95, parseFloat(val) / 100));
@@ -1443,7 +1574,7 @@
     });
   });
 
-  // 儲存紀錄（若有登入 Firebase 會自動寫入 Firestore ＋ 可選上傳 Storage 影片）
+  // 儲存紀錄（包含 playerName 選手資料夾欄位）
   async function savePitchRecord() {
     const calc = recalculate();
     if (!calc) return alert(`請先使用「🦴 AI 相對甩臂＋手套接球」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
@@ -1451,8 +1582,11 @@
 
     const btnSave = document.getElementById('btnSaveRecord');
     const backFootDist = parseFloat(document.getElementById('netBackFootDist').value) || 5.0;
+    const playerName = document.getElementById('savePlayerSelect').value || '未分類';
+
     const record = {
       id: Date.now(),
+      playerName,
       mode: currentMode === 'bullpen' ? '牛棚 18.44m' : `側面網距 ${backFootDist}m`,
       modeKey: currentMode,
       pitchType: selectedPitchType,
@@ -1470,10 +1604,10 @@
       btnSave.textContent = wantUploadVideo && currentVideoFile ? '☁️ 上傳影片與數據中...' : '☁️ 同步至雲端中...';
       try {
         if (wantUploadVideo && currentVideoFile) {
-          record.videoUrl = await window.firebaseBridge.uploadVideo(currentVideoFile, record.id);
+          record.videoUrl = await window.firebaseBridge.uploadVideo(currentVideoFile, record.id, playerName);
         }
         await window.firebaseBridge.saveRecord(record);
-        showToast(`✅ 已同步至雲端帳號！${record.pitchType} ${record.releaseKmh} km/h`);
+        showToast(`✅ 已存至「${playerName}」資料夾！${record.pitchType} ${record.releaseKmh} km/h`);
       } catch (err) {
         alert(`雲端儲存失敗：${err.message}`);
       } finally {
@@ -1486,8 +1620,9 @@
     // 單機模式備援
     records.unshift(record);
     localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
+    syncFoldersUI();
     renderRecords();
-    showToast(`✅ 已儲存至本機第 ${records.length} 球（${record.pitchType} ${record.releaseKmh} km/h）！`);
+    showToast(`✅ 已儲存至本機「${playerName}」（${record.pitchType} ${record.releaseKmh} km/h）！`);
   }
 
   async function refreshCloudHistory() {
@@ -1501,6 +1636,7 @@
       }
     } else {
       records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
+      syncFoldersUI();
       renderRecords();
       showToast(`已載入本機紀錄（共 ${records.length} 筆），登入後可調閱雲端資料`);
     }
@@ -1514,18 +1650,25 @@
     }
     records = records.filter(r => r.id !== id);
     localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
+    syncFoldersUI();
     renderRecords();
   }
 
   async function clearRecords() {
-    if (!confirm('確定要清空所有投球紀錄嗎？')) return;
+    const targetLabel = activeFilterFolder === 'ALL' ? '所有選手的全部' : `「${activeFilterFolder}」資料夾內的`;
+    if (!confirm(`確定要清空${targetLabel}投球紀錄嗎？`)) return;
     if (window.firebaseBridge && window.firebaseBridge.isLoggedIn()) {
-      try { await window.firebaseBridge.clearAllRecords(); }
+      try { await window.firebaseBridge.clearAllRecords(activeFilterFolder); }
       catch (err) { alert('雲端清空失敗：' + err.message); }
       return;
     }
-    records = [];
-    localStorage.removeItem('pitching_lab_records_v1');
+    if (activeFilterFolder === 'ALL') {
+      records = [];
+    } else {
+      records = records.filter(r => (r.playerName || '未分類') !== activeFilterFolder);
+    }
+    localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
+    syncFoldersUI();
     renderRecords();
   }
 
@@ -1541,21 +1684,24 @@
   }
 
   function renderRecords() {
+    const list = getFilteredRecords();
     const tbody = document.getElementById('recordTableBody');
-    if (records.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px;">尚無投球紀錄</td></tr>`;
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">此資料夾尚無投球紀錄</td></tr>`;
       updateStats();
       return;
     }
-    tbody.innerHTML = records.map((r, idx) => {
-      const num = records.length - idx;
+    tbody.innerHTML = list.map((r, idx) => {
+      const num = list.length - idx;
       const vidCell = r.videoUrl
         ? `<a class="video-link" href="${r.videoUrl}" target="_blank" rel="noopener">▶ 看影片</a>`
         : `<span style="color:#475569;">-</span>`;
       const docArg = r.docId ? `'${r.docId}'` : `null`;
+      const pName = r.playerName || '未分類';
       return `
         <tr>
           <td>${num}</td>
+          <td><span class="player-tag">${pName}</span></td>
           <td style="color:var(--muted);font-family:monospace;">${formatRecordTime(r.createdAt)}</td>
           <td style="color:var(--muted);">${r.mode}</td>
           <td><span style="color:${r.color};">●</span> ${r.pitchType}</td>
@@ -1570,7 +1716,7 @@
   }
 
   function updateStats() {
-    const filtered = records.filter(r => r.modeKey === currentMode);
+    const filtered = getFilteredRecords().filter(r => r.modeKey === currentMode);
     document.getElementById('statTotal').textContent = `${filtered.length} 球`;
     if (filtered.length === 0) {
       document.getElementById('statMaxSpeed').textContent = '-- km/h';
@@ -1584,11 +1730,13 @@
   }
 
   function exportCSV() {
-    if (records.length === 0) return alert('目前沒有可匯出的投球紀錄！');
-    const headers = ['球數編號', '日期時間', '測量模式', '球種', '估算初速(km/h)', '整段均速(km/h)', '雲端影片連結'];
-    const rows = records.slice().reverse().map((r, i) => [i + 1, formatRecordTime(r.createdAt), r.mode, r.pitchType, r.releaseKmh, r.avgKmh, r.videoUrl || '']);
+    const list = getFilteredRecords();
+    if (list.length === 0) return alert('目前資料夾沒有可匯出的投球紀錄！');
+    const headers = ['球數編號', '選手', '日期時間', '測量模式', '球種', '估算初速(km/h)', '整段均速(km/h)', '雲端影片連結'];
+    const rows = list.slice().reverse().map((r, i) => [i + 1, r.playerName || '未分類', formatRecordTime(r.createdAt), r.mode, r.pitchType, r.releaseKmh, r.avgKmh, r.videoUrl || '']);
+    const fileTag = activeFilterFolder === 'ALL' ? 'All_Players' : activeFilterFolder;
     const blob = new Blob(['\uFEFF' + [headers, ...rows].map(e => e.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Pitching_Lab_Speed_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Pitching_Lab_${fileTag}_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   }
 
   // Modal 控制
@@ -1662,11 +1810,11 @@
         tableTitle.textContent = `☁️ ${user.email.split('@')[0]} 的雲端牛棚紀錄`;
         closeAuthModal();
 
-        // 即時監聽 Firestore：任何裝置新增或刪除都會瞬間同步到所有平板/手機
         const colRef = collection(db, 'users', user.uid, 'pitches');
         const q = query(colRef, orderBy('createdAt', 'desc'));
         unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
           records = snapshot.docs.map(d => ({ docId: d.id, ...d.data() }));
+          syncFoldersUI();
           renderRecords();
         });
       } else {
@@ -1676,6 +1824,7 @@
         btnAuth.className = 'btn btn-sm btn-blue';
         tableTitle.textContent = '📋 本次訓練逐球明細';
         records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
+        syncFoldersUI();
         renderRecords();
       }
     });
@@ -1691,9 +1840,10 @@
         catch (err) { alert('註冊失敗：' + err.message); }
       },
       signOut: async () => { await signOut(auth); },
-      uploadVideo: async (file, recordId) => {
+      uploadVideo: async (file, recordId, playerName) => {
         const ext = (file.name.split('.').pop() || 'mp4').toLowerCase();
-        const storageRef = ref(storage, `users/${currentUser.uid}/videos/${recordId}.${ext}`);
+        const safeFolder = encodeURIComponent(playerName || '未分類');
+        const storageRef = ref(storage, `users/${currentUser.uid}/videos/${safeFolder}/${recordId}.${ext}`);
         await uploadBytes(storageRef, file);
         return await getDownloadURL(storageRef);
       },
@@ -1707,15 +1857,20 @@
         const q = query(colRef, orderBy('createdAt', 'desc'));
         const snap = await getDocs(q);
         records = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
+        syncFoldersUI();
         renderRecords();
       },
       deleteRecord: async (docId) => {
         await deleteDoc(doc(db, 'users', currentUser.uid, 'pitches', docId));
       },
-      clearAllRecords: async () => {
+      clearAllRecords: async (filterFolder = 'ALL') => {
         const colRef = collection(db, 'users', currentUser.uid, 'pitches');
         const snap = await getDocs(colRef);
-        await Promise.all(snap.docs.map(d => deleteDoc(doc(db, 'users', currentUser.uid, 'pitches', d.id))));
+        const targets = snap.docs.filter(d => {
+          if (filterFolder === 'ALL') return true;
+          return (d.data().playerName || '未分類') === filterFolder;
+        });
+        await Promise.all(targets.map(d => deleteDoc(doc(db, 'users', currentUser.uid, 'pitches', d.id))));
       }
     };
   }
