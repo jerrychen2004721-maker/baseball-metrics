@@ -1,1680 +1,509 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pitching Lab | 雲端投球測速與骨架分析</title>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pitching Lab｜雲端同步版</title>
+
+  <!-- Firebase v10 Compat SDK（單一 HTML 檔案免打包直接使用） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #141b29;
-      --card-border: #243047;
-      --text: #f1f5f9;
+      --bg: #0b1120;
+      --card: #1e293b;
+      --card-dark: #0f172a;
+      --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #10b981;
-      --secondary: #3b82f6;
-      --ai-purple: #8b5cf6;
+      --accent: #38bdf8;
+      --primary: #3b82f6;
+      --success: #22c55e;
       --warning: #f59e0b;
       --danger: #ef4444;
-      --safe-bottom: env(safe-area-inset-bottom, 12px);
+      --border: #334155;
     }
-    * {
-      box-sizing: border-box;
+
+    * { box-sizing: border-box; }
+
+    body {
       margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-    }
-    html, body {
       background: var(--bg);
       color: var(--text);
-      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      line-height: 1.5;
     }
-    body {
-      padding: 10px 10px calc(184px + var(--safe-bottom)) 10px;
-      max-width: 680px;
+
+    .container {
+      max-width: 720px;
       margin: 0 auto;
-      line-height: 1.4;
-      overscroll-behavior-y: none;
     }
 
-    header {
+    /* 頂部狀態列 */
+    .topbar {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 10px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--card-border);
+      background: var(--card);
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
     }
-    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    header h1 { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .badge { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(16, 185, 129, 0.45); white-space: nowrap; }
 
-    /* 雲端帳號狀態列 */
-    .cloud-bar {
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 0.78rem;
       gap: 8px;
     }
-    .cloud-status {
-      display: flex;
+
+    .status-badge {
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: #cbd5e1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #64748b; }
-    .dot.online { background: #10b981; box-shadow: 0 0 6px #10b981; }
-    .dot.local { background: #f59e0b; }
-
-    .mode-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-    }
-    .mode-btn {
-      padding: 10px 8px;
-      border: none;
-      border-radius: 9px;
-      background: transparent;
+      font-size: 13px;
       color: var(--muted);
-      font-weight: 700;
-      font-size: 0.88rem;
-      cursor: pointer;
-    }
-    .mode-btn.active { background: var(--accent); color: #052e16; }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
-      contain: content;
-    }
-    .card-title { font-size: 0.9rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-
-    .camera-cta-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .cta-btn {
-      min-height: 46px; border-radius: 11px; font-size: 0.92rem; font-weight: 800;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer;
-      border: 1px solid transparent; user-select: none; line-height: 1.2;
-    }
-    .cta-btn small { font-size: 0.68rem; font-weight: 600; opacity: 0.85; }
-    .cta-btn:active { opacity: 0.82; }
-    .cta-shoot { background: #1e293b; border-color: var(--card-border); color: var(--text); font-weight: 700; }
-    .cta-import { background: var(--accent); color: #052e16; }
-
-    .slomo-quick-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #0f1522;
-      border: 1px solid var(--card-border);
-      border-radius: 9px;
-      padding: 6px 8px;
-      margin-bottom: 10px;
-      font-size: 0.76rem;
-      color: var(--muted);
-      gap: 6px;
-    }
-    .slomo-pill-group { display: flex; gap: 4px; flex-wrap: wrap; }
-    .slomo-pill {
-      padding: 4px 9px;
-      border-radius: 7px;
-      border: 1px solid var(--card-border);
-      background: #1e293b;
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 0.74rem;
-      cursor: pointer;
-    }
-    .slomo-pill.active {
-      background: var(--ai-purple);
-      border-color: #a78bfa;
-      color: #fff;
     }
 
-    .video-wrapper {
-      position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
-      aspect-ratio: 16/9; max-height: 54vh; display: flex; align-items: center; justify-content: center; margin: 0 auto;
-      transform: translateZ(0);
-    }
-    video { width: 100%; height: 100%; object-fit: contain; display: block; }
-    #trackingOverlayCanvas {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 4;
-    }
-    .frame-hud {
-      position: absolute; top: 8px; left: 8px; z-index: 6;
-      background: rgba(11, 15, 23, 0.88); border: 1px solid rgba(255,255,255,0.18);
-      color: #e2e8f0; font-family: monospace; font-size: 0.72rem;
-      padding: 3px 8px; border-radius: 6px; pointer-events: none;
-    }
-    .pose-status-pill {
-      position: absolute; top: 8px; right: 8px; z-index: 6;
-      background: rgba(91, 33, 182, 0.88); border: 1px solid rgba(167, 139, 250, 0.55);
-      color: #ede9fe; font-size: 0.7rem; font-weight: 700;
-      padding: 3px 8px; border-radius: 6px; pointer-events: none;
-    }
-    .upload-placeholder { position: absolute; text-align: center; color: var(--muted); padding: 18px; font-size: 0.88rem; pointer-events: none; }
-
-    .net-line-control {
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-radius: 10px;
-      padding: 8px 10px;
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .net-line-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #6ee7b7;
-    }
-    .net-line-control input[type="range"] {
-      width: 100%;
-      height: 26px;
-      accent-color: var(--accent);
-      touch-action: pan-x;
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warning);
+      display: inline-block;
     }
 
-    .ai-detect-box { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
-    .ai-btn-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 6px; }
-    .btn-ai {
-      width: 100%; min-height: 44px; border-radius: 11px; border: 1px solid rgba(167, 139, 250, 0.6);
-      background: #6d28d9; color: #fff; font-weight: 800; font-size: 0.85rem;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      line-height: 1.15; padding: 4px 6px; cursor: pointer;
-    }
-    .btn-ai small { font-size: 0.66rem; font-weight: 600; opacity: 0.88; margin-top: 2px; }
-    .btn-ai-sub { background: #1e1b4b; border-color: rgba(139, 92, 246, 0.55); }
-    .btn-ai:active { opacity: 0.82; }
-    .btn-ai:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .ai-progress-wrap { background: #0f1522; border: 1px solid var(--card-border); border-radius: 8px; padding: 6px 8px; }
-    .ai-progress-bar-bg { width: 100%; height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 4px; }
-    .ai-progress-bar-fill { height: 100%; width: 0%; background: #8b5cf6; }
-
-    .scrubber-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-    .scrubber-row input[type="range"] { flex: 1; height: 32px; accent-color: var(--accent); background: transparent; touch-action: pan-x; }
-    .time-badge { font-family: monospace; font-size: 0.78rem; color: var(--muted); min-width: 96px; text-align: right; }
-    .sub-controls-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .dot.online { background: var(--success); }
 
     .btn {
-      min-height: 40px; padding: 8px 8px; border-radius: 10px; border: 1px solid var(--card-border);
-      background: #1e293b; color: var(--text); font-weight: 700; font-size: 0.8rem;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; user-select: none;
-    }
-    .btn:active { opacity: 0.8; }
-    .btn-accent { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 800; }
-    .btn-blue { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
-    .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); color: #fca5a5; }
-    .btn-sm { min-height: 32px; padding: 4px 8px; font-size: 0.74rem; border-radius: 8px; }
-
-    .status-toast {
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      color: #bfdbfe;
-      padding: 7px 10px;
-      border-radius: 9px;
-      font-size: 0.78rem;
-      margin-top: 8px;
-      text-align: center;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
       font-weight: 600;
-    }
-
-    .speed-hero {
-      background: #111c24;
-      border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 12px;
-      padding: 12px; text-align: center; margin-bottom: 12px;
-    }
-    .speed-hero.warn-state { background: #261216; border-color: var(--danger); }
-    .speed-label { font-size: 0.78rem; color: var(--accent); font-weight: 700; }
-    .speed-main { font-size: 2.6rem; font-weight: 900; line-height: 1.1; margin: 4px 0; color: #fff; font-variant-numeric: tabular-nums; }
-    .speed-main span { font-size: 1rem; color: var(--muted); font-weight: 600; }
-    .speed-sub-grid { display: grid; grid-template-columns: 1fr; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
-    .sub-stat-label { font-size: 0.72rem; color: var(--muted); }
-    .sub-stat-val { font-size: 1.05rem; font-weight: 700; color: #e2e8f0; }
-
-    .speed-guard-alert {
-      background: rgba(239, 68, 68, 0.16); border: 1.5px solid var(--danger); border-radius: 11px;
-      padding: 10px 12px; margin-bottom: 12px; color: #fecaca; font-size: 0.82rem; line-height: 1.4;
-    }
-    .speed-guard-alert strong { color: #fff; display: block; font-size: 0.88rem; margin-bottom: 4px; }
-    .guard-fix-btn {
-      margin-top: 8px; width: 100%; min-height: 38px; background: var(--danger);
-      color: #fff; border: none; border-radius: 8px; font-weight: 800; font-size: 0.84rem; cursor: pointer;
-    }
-
-    .pitch-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
-    .pitch-chip {
-      min-height: 38px; padding: 6px 4px; border-radius: 9px; border: 1px solid var(--card-border);
-      background: #0f1522; color: var(--muted); font-size: 0.8rem; font-weight: 700; cursor: pointer; text-align: center;
-    }
-    .pitch-chip.active { border-color: #fff; color: #fff; background: #26334d; }
-
-    /* 上傳影片勾選列 */
-    .upload-video-check {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: #0f1522;
-      border: 1px solid var(--card-border);
-      border-radius: 9px;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-      font-size: 0.8rem;
-      color: #cbd5e1;
       cursor: pointer;
-    }
-    .upload-video-check input { width: 18px; height: 18px; accent-color: var(--secondary); }
-
-    .param-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .field label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select {
-      width: 100%; min-height: 42px; padding: 8px 10px; border-radius: 9px;
-      border: 1px solid var(--card-border); background: #0f1522; color: var(--text); font-size: 15px; font-weight: 600;
-    }
-    .info-pill {
-      background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #93c5fd; padding: 8px 10px; border-radius: 9px; font-size: 0.78rem; margin-top: 8px;
+      color: #fff;
+      background: var(--primary);
+      transition: opacity 0.2s;
     }
 
-    .stats-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .stat-box { background: #0f1522; padding: 10px; border-radius: 9px; border: 1px solid var(--card-border); }
-    .stat-box .k { font-size: 0.72rem; color: var(--muted); }
-    .stat-box .v { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
+    .btn:hover { opacity: 0.9; }
+    .btn-secondary { background: #475569; }
+    .btn-danger { background: var(--danger); padding: 5px 10px; font-size: 12px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-    .table-wrap { overflow-x: auto; max-height: 280px; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left; }
-    th, td { padding: 9px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
-    .video-link { color: #60a5fa; text-decoration: none; font-weight: 700; }
+    /* 卡片區塊 */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
 
-    /* 登入彈窗 Modal */
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 17px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 新增紀錄表單 */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 480px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-dark);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* 歷史紀錄列表 */
+    .history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .speed-val {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .pitch-tag {
+      font-size: 12px;
+      background: #1e3a5f;
+      color: #bae6fd;
+      padding: 2px 8px;
+      border-radius: 99px;
+      margin-left: 6px;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* 登入彈窗 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.75);
-      display: flex;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 100;
+      z-index: 999;
     }
-    .modal-box {
+
+    .modal {
       width: 100%;
       max-width: 380px;
       background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .modal h3 { margin: 0 0 14px 0; }
+    .modal .field { margin-bottom: 12px; }
+    .modal-actions {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      margin-top: 14px;
     }
-    .modal-title { font-size: 1.05rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .modal-actions .btn { flex: 1; }
 
-    .bottom-dock {
-      position: fixed; bottom: 0; left: 0; right: 0;
-      background: #0f1522;
-      border-top: 1px solid var(--card-border);
-      padding: 8px 10px calc(8px + var(--safe-bottom)) 10px;
-      z-index: 50;
-      box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.55);
-      transform: translate3d(0, 0, 0);
-      will-change: transform;
+    .msg {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
     }
-    .dock-inner { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
-    .dock-step-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 6px; }
-    .dock-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .dock-btn {
-      min-height: 40px; border-radius: 10px; border: 1px solid var(--card-border);
-      background: #1e293b; color: var(--text); font-weight: 800; font-size: 0.84rem;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      line-height: 1.15; cursor: pointer; user-select: none;
-    }
-    .dock-btn:active { background: #2d3b52; }
-
-    .mark-card { border-radius: 11px; padding: 4px; display: flex; flex-direction: column; gap: 4px; }
-    .mark-card-start { border: 1.5px solid #3b82f6; background: #13223b; }
-    .mark-card-end { border: 1.5px solid #10b981; background: #0e2923; }
-    .mark-main-btn {
-      width: 100%; min-height: 44px; border: none; border-radius: 8px; color: #fff; font-weight: 800; font-size: 0.9rem;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; cursor: pointer;
-    }
-    .mark-main-btn:active { opacity: 0.85; }
-    .mark-main-btn small { font-family: monospace; font-size: 0.74rem; font-weight: 700; margin-top: 2px; opacity: 0.95; }
-    .mark-card-start .mark-main-btn { background: #1d4ed8; }
-    .mark-card-end .mark-main-btn { background: #047857; }
-    .mark-nudge-row { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 4px; }
-    .nudge-btn {
-      min-height: 28px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2);
-      background: #0f172a; color: #e2e8f0; font-size: 0.72rem; font-weight: 700; cursor: pointer;
-    }
-    .nudge-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
+    .msg.error { color: #f87171; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="header-top">
-    <h1>⚾ Pitching Lab</h1>
-    <span class="badge">雲端同步版</span>
-  </div>
-
-  <!-- Firebase 雲端與帳號狀態列 -->
-  <div class="cloud-bar">
-    <div class="cloud-status">
-      <span class="dot local" id="cloudDot"></span>
-      <span id="cloudStatusText">單機模式（尚未設定 Firebase）</span>
-    </div>
-    <button type="button" class="btn btn-sm btn-blue" id="btnAuthAction" onclick="openAuthModal()">登入 / 註冊</button>
-  </div>
-
-  <div class="mode-tabs">
-    <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
-    <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">側面短距對網 (5.0m)</button>
-  </div>
-</header>
-
-<div class="card">
-  <div class="camera-cta-grid">
-    <label class="cta-btn cta-import" id="labelAlbumImport">
-      <span>📂 匯入慢動作影片</span>
-      <small id="albumImportSubLabel">目前：240fps (8x 拉伸)</small>
-      <input type="file" id="videoInput" accept="video/*" style="display:none;" />
-    </label>
-    <label class="cta-btn cta-shoot" id="labelCameraShoot">
-      <span>🎥 直接拍攝 (60fps)</span>
-      <small>一般流暢模式</small>
-      <input type="file" id="cameraCaptureInput" accept="video/*" capture="environment" style="display:none;" />
-    </label>
-  </div>
-
-  <div class="slomo-quick-bar">
-    <span>影片格式：</span>
-    <div class="slomo-pill-group">
-      <button type="button" class="slomo-pill active" id="pill240Stretched" onclick="setQuickPreset('240|stretched')">240fps 慢動作</button>
-      <button type="button" class="slomo-pill" id="pill120Stretched" onclick="setQuickPreset('120|stretched')">120fps 慢動作</button>
-      <button type="button" class="slomo-pill" id="pill60Real" onclick="setQuickPreset('60|real')">60fps 原速</button>
-    </div>
-  </div>
-
-  <div class="video-wrapper" id="videoContainer">
-    <video id="videoPlayer" playsinline webkit-playsinline muted preload="metadata"></video>
-    <canvas id="trackingOverlayCanvas"></canvas>
-    <div class="frame-hud" id="frameHud">等待載入影片</div>
-    <div class="pose-status-pill" id="poseEngineBadge">🦴 骨架引擎準備中...</div>
-
-    <div class="upload-placeholder" id="placeholderText">
-      點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已啟用 <b>相對甩臂速度</b>、<b>3 幀差分</b> 與 <b>手套接球峰值偵測</b></small>
-    </div>
-  </div>
-
-  <div class="net-line-control hidden" id="netLineControlBox">
-    <div class="net-line-header">
-      <span>🥅 虛擬球網位置（請把綠色虛線對準畫面中的球網）</span>
-      <span id="netLinePctLabel">85%</span>
-    </div>
-    <input type="range" id="netLineSlider" min="5" max="95" value="85" step="1" oninput="updateNetLinePosition(this.value)" />
-  </div>
-
-  <div class="ai-detect-box">
-    <div class="ai-btn-grid">
-      <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
-        <span>🦴 AI 相對甩臂＋手套接球</span>
-        <small>從 0.00s 掃到影片結尾</small>
-      </button>
-      <button type="button" class="btn-ai btn-ai-sub" id="btnAutoDetectFromHere" onclick="runPlaybackAutoDetect(true)">
-        <span>⏩ 從目前位置掃描</span>
-        <small>跳過前面漫長準備動作</small>
-      </button>
-    </div>
-
-    <div class="ai-progress-wrap hidden" id="aiProgressWrap">
-      <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
-        <span id="aiProgressLabel">正在逐幀分析骨架與 3 幀差分...</span>
-        <span id="aiProgressPct">0%</span>
-      </div>
-      <div class="ai-progress-bar-bg">
-        <div class="ai-progress-bar-fill" id="aiProgressFill"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="status-toast hidden" id="quickWorkflowToast"></div>
-
-  <div class="scrubber-row">
-    <input type="range" id="videoScrubber" min="0" max="1000" value="0" step="1" oninput="scrubVideo(this.value)" />
-    <span class="time-badge" id="currentTimeBadge">0.00s / 0.00s</span>
-  </div>
-
-  <div class="sub-controls-bar">
-    <button class="btn btn-sm" id="slowMoBtn" onclick="toggleSlowRate()">預覽速度: 0.25x</button>
-    <button class="btn btn-sm" id="toggleSkeletonBtn" onclick="toggleSkeletonDisplay()">🦴 骨架圖: 開</button>
-    <button class="btn btn-sm" onclick="clearTrackingOverlay()">清除疊加層</button>
-  </div>
-</div>
-
-<div class="card">
-  <div class="speed-hero" id="speedHeroBox">
-    <div class="speed-label" id="heroSpeedLabel">估算出手初速（對齊測速槍標準）</div>
-    <div class="speed-main" id="releaseSpeedDisplay">--.- <span>km/h</span></div>
-    <div style="font-size:0.82rem; color:#94a3b8;" id="releaseMphDisplay">--.- mph</div>
-
-    <div class="speed-sub-grid" id="avgSpeedSubGrid">
+  <div class="container">
+    <!-- 頂部狀態列 -->
+    <div class="topbar">
       <div>
-        <div class="sub-stat-label">整段平均速度</div>
-        <div class="sub-stat-val" id="avgSpeedDisplay">--.- km/h</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="speed-guard-alert hidden" id="speedGuardAlert">
-    <strong id="guardTitle">⚠️ 偵測到球速異常，時間軸倍率可能不符！</strong>
-    <span id="guardDesc">請嘗試切換下方建議的幀率模式：</span>
-    <button type="button" class="guard-fix-btn" id="guardFixBtn" onclick="applyRecommendedFps()">
-      🔄 一鍵切換建議模式
-    </button>
-  </div>
-
-  <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">選擇球種：</div>
-  <div class="pitch-types" id="pitchTypeGroup">
-    <button class="pitch-chip active" data-type="四縫線直球" data-color="#ef4444">🔴 四縫線</button>
-    <button class="pitch-chip" data-type="二縫線/伸卡" data-color="#f97316">🟠 伸卡/二縫</button>
-    <button class="pitch-chip" data-type="滑球" data-color="#3b82f6">🔵 滑球</button>
-    <button class="pitch-chip" data-type="曲球" data-color="#06b6d4">🩵 曲球</button>
-    <button class="pitch-chip" data-type="變速球" data-color="#10b981">🟢 變速球</button>
-    <button class="pitch-chip" data-type="指叉球" data-color="#a855f7">🟣 指叉球</button>
-  </div>
-
-  <label class="upload-video-check">
-    <input type="checkbox" id="chkUploadVideo" />
-    <span>☁️ 同時上傳目前慢動作影片至 Firebase 雲端影片庫</span>
-  </label>
-
-  <button class="btn btn-accent" id="btnSaveRecord" style="width:100%; min-height:46px; font-size:0.98rem;" onclick="savePitchRecord()">
-    ➕ 儲存本球球速至紀錄表
-  </button>
-</div>
-
-<div class="card">
-  <div class="card-title"><span>⚙️ 距離、時間軸與 AI 幀偏移校準</span></div>
-  <div class="param-grid">
-    <div class="field" id="heightField">
-      <label for="pitcherHeight">投手身高 (cm)</label>
-      <input type="number" id="pitcherHeight" value="178" min="120" max="220" inputmode="numeric" oninput="recalculate()" />
-    </div>
-    <div class="field hidden" id="netDistField">
-      <label for="netBackFootDist">後腳距網 (m)</label>
-      <input type="number" id="netBackFootDist" value="5.0" min="2.0" max="15.0" step="0.1" inputmode="decimal" oninput="recalculate()" />
-    </div>
-    <div class="field">
-      <label for="fpsSelect">幀率 / 時間軸模式</label>
-      <select id="fpsSelect" onchange="onFpsSelectChange()">
-        <option value="240|stretched" selected>240fps 慢動作(8x 拉伸)</option>
-        <option value="120|stretched">120fps 慢動作(4x 拉伸)</option>
-        <option value="240|real">240fps 原速時間軸(1x)</option>
-        <option value="120|real">120fps 原速時間軸(1x)</option>
-        <option value="60|real">60fps 一般流暢(1x)</option>
-        <option value="30|real">30fps 一般錄影/LINE壓縮(1x)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="aiStartOffset">AI 放球幀補償 (即時跳轉)</label>
-      <select id="aiStartOffset" onchange="applyAiOffsetsIfAvailable('start')">
-        <option value="-3">-3 格</option>
-        <option value="-2">-2 格</option>
-        <option value="-1">-1 格</option>
-        <option value="0" selected>0 格 (骨架出手點)</option>
-        <option value="1">+1 格</option>
-        <option value="2">+2 格</option>
-        <option value="3">+3 格</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="aiEndOffset">AI 進壘/觸網補償 (即時跳轉)</label>
-      <select id="aiEndOffset" onchange="applyAiOffsetsIfAvailable('end')">
-        <option value="-2">-2 格</option>
-        <option value="-1">-1 格</option>
-        <option value="0" selected>0 格 (偵測末點)</option>
-        <option value="1">+1 格</option>
-        <option value="2">+2 格</option>
-        <option value="4">+4 格</option>
-      </select>
-    </div>
-  </div>
-  <div class="info-pill" id="distanceSummary">
-    成棒標準 <b>18.44m</b> − 放球延伸 <b>1.69m</b> = 實際飛行 <b>16.75m</b>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-title">
-    <span id="chartCardTitle">📊 牛棚測速統計</span>
-    <button class="btn btn-sm" onclick="exportCSV()">📥 匯出 CSV</button>
-  </div>
-  <div class="stats-summary">
-    <div class="stat-box">
-      <div class="k">總投球數</div>
-      <div class="v" id="statTotal">0 球</div>
-    </div>
-    <div class="stat-box">
-      <div class="k">最高初速</div>
-      <div class="v" style="color:var(--accent);" id="statMaxSpeed">-- km/h</div>
-    </div>
-    <div class="stat-box">
-      <div class="k">平均初速</div>
-      <div class="v" id="statAvgSpeed">-- km/h</div>
-    </div>
-    <div class="stat-box">
-      <div class="k">最低初速</div>
-      <div class="v" id="statMinSpeed">-- km/h</div>
-    </div>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-title">
-    <span id="tableCardTitle">📋 本次訓練逐球明細</span>
-    <button class="btn btn-danger btn-sm" onclick="clearRecords()">🗑 清空</button>
-  </div>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>模式</th>
-          <th>球種</th>
-          <th>初速</th>
-          <th>均速</th>
-          <th>影片</th>
-          <th>刪</th>
-        </tr>
-      </thead>
-      <tbody id="recordTableBody"></tbody>
-    </table>
-  </div>
-</div>
-
-<!-- 登入/註冊 Modal -->
-<div class="modal-backdrop hidden" id="authModal">
-  <div class="modal-box">
-    <div class="modal-title">
-      <span>🔐 投手／教練帳號登入</span>
-      <button type="button" class="btn btn-sm" onclick="closeAuthModal()">✕</button>
-    </div>
-    <div class="field">
-      <label for="authEmail">Email 帳號</label>
-      <input type="email" id="authEmail" placeholder="example@gmail.com" />
-    </div>
-    <div class="field">
-      <label for="authPassword">密碼（至少 6 碼）</label>
-      <input type="password" id="authPassword" placeholder="請輸入密碼" />
-    </div>
-    <div style="font-size:0.74rem; color:var(--muted);">登入後，你的牛棚數據會自動與 Firebase 雲端資料庫即時同步，不同帳號的資料彼此獨立。</div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px;">
-      <button type="button" class="btn btn-blue" onclick="handleAuthSignIn()">登入</button>
-      <button type="button" class="btn btn-accent" onclick="handleAuthSignUp()">註冊新帳號</button>
-    </div>
-  </div>
-</div>
-
-<!-- 底部固定操作列 -->
-<div class="bottom-dock">
-  <div class="dock-inner">
-    <div class="dock-step-row">
-      <button class="dock-btn" onclick="stepVideoExact(-1)">⏮ 真實上一格</button>
-      <button class="dock-btn" id="playPauseBtn" onclick="togglePlay()">▶ 播放</button>
-      <button class="dock-btn" onclick="stepVideoExact(1)">真實下一格 ⏭</button>
-    </div>
-
-    <div class="dock-mark-row">
-      <div class="mark-card mark-card-start">
-        <button type="button" class="mark-main-btn" onclick="markStart()">
-          <span id="startBtnTitle">1️⃣ 設為放球幀</span>
-          <small id="startTimeDisplay">--.--- s (未設定)</small>
-        </button>
-        <div class="mark-nudge-row">
-          <button type="button" class="nudge-btn" id="btnNudgeStartPrev" onclick="nudgeMark('start', -1)" disabled>-1 格</button>
-          <button type="button" class="nudge-btn" id="btnJumpStart" onclick="jumpToMark('start')" disabled>檢視</button>
-          <button type="button" class="nudge-btn" id="btnNudgeStartNext" onclick="nudgeMark('start', 1)" disabled>+1 格</button>
+        <div class="brand">⚾ Pitching Lab <span style="font-size:12px;color:var(--accent);font-weight:500;">雲端同步版</span></div>
+        <div class="status-badge">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">單機模式（登入以同步雲端紀錄）</span>
         </div>
       </div>
+      <div>
+        <button id="openAuthBtn" class="btn" onclick="openAuthModal()">登入 / 註冊</button>
+        <button id="logoutBtn" class="btn btn-secondary hidden" onclick="logout()">登出</button>
+      </div>
+    </div>
 
-      <div class="mark-card mark-card-end">
-        <button type="button" class="mark-main-btn" onclick="markEnd()">
-          <span id="endPointLabel">2️⃣ 設為進壘幀</span>
-          <small id="endTimeDisplay">--.--- s (未設定)</small>
-        </button>
-        <div class="mark-nudge-row">
-          <button type="button" class="nudge-btn" id="btnNudgeEndPrev" onclick="nudgeMark('end', -1)" disabled>-1 格</button>
-          <button type="button" class="nudge-btn" id="btnJumpEnd" onclick="jumpToMark('end')" disabled>檢視</button>
-          <button type="button" class="nudge-btn" id="btnNudgeEndNext" onclick="nudgeMark('end', 1)" disabled>+1 格</button>
+    <!-- 新增投球紀錄區 -->
+    <div class="card">
+      <h2>
+        <span>📝 新增投球紀錄</span>
+      </h2>
+      <div class="form-grid">
+        <div>
+          <label for="speedInput">球速 (km/h)</label>
+          <input id="speedInput" type="number" step="0.1" placeholder="例如：132.5" />
         </div>
+        <div>
+          <label for="pitchTypeInput">球種</label>
+          <select id="pitchTypeInput">
+            <option value="直球">直球 (FB)</option>
+            <option value="滑球">滑球 (SL)</option>
+            <option value="曲球">曲球 (CB)</option>
+            <option value="變速球">變速球 (CH)</option>
+            <option value="指叉球">指叉球 (SF)</option>
+            <option value="伸卡球">伸卡球 (SI)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label for="noteInput">備註（選填）</label>
+        <input id="noteInput" type="text" placeholder="例如：牛棚第 1 組、外角低" />
+      </div>
+      <button class="btn" style="width: 100%;" onclick="savePitchRecord()">儲存這筆紀錄</button>
+      <div id="saveMsg" class="msg"></div>
+    </div>
+
+    <!-- 雲端歷史紀錄調閱區（登入後自動顯示） -->
+    <div id="historySection" class="card hidden">
+      <h2>
+        <span>📊 雲端歷史紀錄</span>
+        <button class="btn btn-sm" onclick="loadCloudHistory()">重新整理</button>
+      </h2>
+      <div id="historyStatus" class="msg" style="margin-top:0;margin-bottom:10px;">載入中...</div>
+      <ul id="historyList" class="history-list"></ul>
+    </div>
+
+    <!-- 未登入提示 -->
+    <div id="loginHintCard" class="card">
+      <div style="color: var(--muted); font-size: 14px;">
+        目前尚未登入帳號。點擊右上角 <strong>「登入 / 註冊」</strong> 後，即可自動調閱過去儲存在 Firebase 雲端的所有投球紀錄。
       </div>
     </div>
   </div>
-</div>
 
-<!-- 一般介面與分析邏輯 -->
-<script>
-  let currentMode = 'bullpen';
-  let netLineRatio = 0.85;
-  let startTime = null;
-  let endTime = null;
-  let playbackRate = 0.25;
-  let selectedPitchType = '四縫線直球';
-  let selectedPitchColor = '#ef4444';
-  let recommendedFpsTarget = '120|stretched';
-  let hasAbnormalSpeed = false;
-  let isScanningAI = false;
-  let currentObjectUrl = null;
-  let currentVideoFile = null; // 保留原始影片檔供 Firebase Storage 上傳
-  let uiUpdateScheduled = false;
-
-  let capturedFrameTimestamps = [];
-  let capturedPoseHistory = [];
-  let detectedVideoFps = 30;
-  let lastAiRawStartIdx = null;
-  let lastAiRawEndIdx = null;
-  let lastBestTrack = null;
-  let lastProcSize = { w: 192, h: 108 };
-  let showSkeletonOverlay = true;
-  let detectedThrowingSide = null;
-
-  let mpPose = null;
-  let poseReady = false;
-  let latestPoseResolver = null;
-
-  let records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
-
-  const video = document.getElementById('videoPlayer');
-  const videoContainer = document.getElementById('videoContainer');
-  const videoScrubber = document.getElementById('videoScrubber');
-  const fpsSelect = document.getElementById('fpsSelect');
-  const trackOverlayCanvas = document.getElementById('trackingOverlayCanvas');
-  const currentTimeBadge = document.getElementById('currentTimeBadge');
-  const frameHud = document.getElementById('frameHud');
-  const poseEngineBadge = document.getElementById('poseEngineBadge');
-
-  window.addEventListener('DOMContentLoaded', () => {
-    video.playbackRate = playbackRate;
-    syncPresetPills();
-    updateNetLinePosition(85);
-    setMode('bullpen');
-    renderRecords();
-    updateTimeDisplays();
-    initMediaPipePose();
-  });
-
-  function updateNetLinePosition(val) {
-    netLineRatio = Math.max(0.05, Math.min(0.95, parseFloat(val) / 100));
-    document.getElementById('netLinePctLabel').textContent = `${Math.round(netLineRatio * 100)}%`;
-    redrawAllOverlays();
-  }
-
-  async function initMediaPipePose() {
-    try {
-      if (typeof window.Pose === 'undefined') throw new Error('Pose script not loaded');
-      mpPose = new window.Pose({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
-      });
-      mpPose.setOptions({
-        modelComplexity: 0,
-        smoothLandmarks: false,
-        enableSegmentation: false,
-        minDetectionConfidence: 0.45,
-        minTrackingConfidence: 0.45
-      });
-      mpPose.onResults((results) => {
-        if (latestPoseResolver) {
-          const resolve = latestPoseResolver;
-          latestPoseResolver = null;
-          resolve(results.poseLandmarks || null);
-        }
-      });
-      poseReady = true;
-      poseEngineBadge.textContent = '🦴 骨架模型已就緒';
-      poseEngineBadge.style.background = 'rgba(16, 185, 129, 0.85)';
-      poseEngineBadge.style.borderColor = 'rgba(110, 231, 183, 0.7)';
-      poseEngineBadge.style.color = '#052e16';
-    } catch (err) {
-      poseReady = false;
-      poseEngineBadge.textContent = '👁 純視覺模式 (離線)';
-      poseEngineBadge.style.background = 'rgba(51, 65, 85, 0.88)';
-      poseEngineBadge.style.borderColor = 'rgba(148, 163, 184, 0.4)';
-      poseEngineBadge.style.color = '#cbd5e1';
-    }
-  }
-
-  function detectPoseOnCanvas(canvasEl) {
-    if (!poseReady || !mpPose) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        if (latestPoseResolver) { latestPoseResolver = null; resolve(null); }
-      }, 300);
-      latestPoseResolver = (landmarks) => { clearTimeout(timer); resolve(landmarks); };
-      mpPose.send({ image: canvasEl }).catch(() => { clearTimeout(timer); latestPoseResolver = null; resolve(null); });
-    });
-  }
-
-  function setQuickPreset(val) { fpsSelect.value = val; syncPresetPills(); recalculate(); }
-  function onFpsSelectChange() { syncPresetPills(); recalculate(); }
-
-  function syncPresetPills() {
-    const val = fpsSelect.value;
-    document.getElementById('pill240Stretched').classList.toggle('active', val === '240|stretched');
-    document.getElementById('pill120Stretched').classList.toggle('active', val === '120|stretched');
-    document.getElementById('pill60Real').classList.toggle('active', val === '60|real');
-    const labelMap = {
-      '240|stretched': '目前：240fps (8x 拉伸)',
-      '120|stretched': '目前：120fps (4x 拉伸)',
-      '240|real': '目前：240fps 原速(1x)',
-      '120|real': '目前：120fps 原速(1x)',
-      '60|real': '目前：60fps 原速(1x)',
-      '30|real': '目前：30fps 原速(1x)'
-    };
-    document.getElementById('albumImportSubLabel').textContent = labelMap[val] || '已選自訂規格';
-  }
-
-  video.addEventListener('loadedmetadata', () => {
-    if (video.videoWidth && video.videoHeight) {
-      videoContainer.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-      trackOverlayCanvas.width = video.videoWidth;
-      trackOverlayCanvas.height = video.videoHeight;
-    }
-    scheduleScrubberUI();
-    redrawAllOverlays();
-  });
-  video.addEventListener('timeupdate', scheduleScrubberUI);
-  video.addEventListener('seeked', () => { scheduleScrubberUI(); redrawAllOverlays(); });
-
-  function scheduleScrubberUI() {
-    if (uiUpdateScheduled) return;
-    uiUpdateScheduled = true;
-    requestAnimationFrame(() => { uiUpdateScheduled = false; updateScrubberUI(); });
-  }
-
-  function findClosestCapturedIdx(sec) {
-    if (capturedFrameTimestamps.length === 0) return -1;
-    let closestIdx = 0, minDiff = Infinity;
-    for (let i = 0; i < capturedFrameTimestamps.length; i++) {
-      const d = Math.abs(capturedFrameTimestamps[i] - sec);
-      if (d < minDiff) { minDiff = d; closestIdx = i; }
-    }
-    return closestIdx;
-  }
-
-  function updateScrubberUI() {
-    if (!video.duration) return;
-    videoScrubber.value = Math.round((video.currentTime / video.duration) * 1000);
-    currentTimeBadge.textContent = `${video.currentTime.toFixed(2)}s / ${video.duration.toFixed(2)}s`;
-    let frameLabel = '';
-    if (capturedFrameTimestamps.length > 0) {
-      const idx = findClosestCapturedIdx(video.currentTime);
-      frameLabel = `第 ${idx} / ${capturedFrameTimestamps.length - 1} 格`;
-    } else {
-      const { fps, timelineMode } = getFpsConfig();
-      const step = timelineMode === 'stretched' ? (1 / detectedVideoFps) : (1 / fps);
-      frameLabel = `約第 ${Math.round(video.currentTime / step)} 格`;
-    }
-    const handTag = detectedThrowingSide ? (detectedThrowingSide === 'right' ? ' | 右投' : ' | 左投') : '';
-    frameHud.textContent = `${video.currentTime.toFixed(3)}s | ${frameLabel}${handTag}`;
-  }
-
-  function toggleSkeletonDisplay() {
-    showSkeletonOverlay = !showSkeletonOverlay;
-    document.getElementById('toggleSkeletonBtn').textContent = `🦴 骨架圖: ${showSkeletonOverlay ? '開' : '關'}`;
-    redrawAllOverlays();
-  }
-  function clearTrackingOverlay() { lastBestTrack = null; capturedPoseHistory = []; redrawAllOverlays(); }
-
-  let scrubRaf = null;
-  function scrubVideo(val) {
-    if (!video.duration || isScanningAI) return;
-    if (!video.paused) { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-    if (scrubRaf) cancelAnimationFrame(scrubRaf);
-    scrubRaf = requestAnimationFrame(() => { video.currentTime = (val / 1000) * video.duration; });
-  }
-
-  function showToast(msg) {
-    const el = document.getElementById('quickWorkflowToast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
-  }
-  function getEndPointNoun() { return currentMode === 'bullpen' ? '進壘幀' : '觸網幀'; }
-
-  function loadVideoFile(file, sourceType) {
-    if (!file) return;
-    currentVideoFile = file;
-    if (sourceType === 'camera') { fpsSelect.value = '60|real'; syncPresetPills(); }
-    if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
-    currentObjectUrl = URL.createObjectURL(file);
-    video.src = currentObjectUrl;
-    video.playbackRate = playbackRate;
-    document.getElementById('placeholderText').style.display = 'none';
-    document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    clearTrackingOverlay();
-    capturedFrameTimestamps = []; capturedPoseHistory = []; detectedThrowingSide = null;
-    detectedVideoFps = 30; lastAiRawStartIdx = null; lastAiRawEndIdx = null;
-    startTime = null; endTime = null;
-    updateTimeDisplays(); recalculate();
-    showToast(`影片已載入！分析完畢後儲存紀錄時可勾選同步上傳雲端影片庫`);
-  }
-
-  document.getElementById('cameraCaptureInput').addEventListener('change', (e) => { loadVideoFile(e.target.files[0], 'camera'); e.target.value = ''; });
-  document.getElementById('videoInput').addEventListener('change', (e) => { loadVideoFile(e.target.files[0], 'album'); e.target.value = ''; });
-
-  function getExactFrameStep() {
-    const { fps, timelineMode } = getFpsConfig();
-    return timelineMode === 'stretched' ? (1 / (detectedVideoFps || 30)) : (1 / fps);
-  }
-
-  function stepVideoExact(direction) {
-    if (!video.src || isScanningAI) return;
-    if (!video.paused) { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-    if (capturedFrameTimestamps.length > 2) {
-      const closestIdx = findClosestCapturedIdx(video.currentTime);
-      const nextIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, closestIdx + direction));
-      video.currentTime = capturedFrameTimestamps[nextIdx];
-      return;
-    }
-    const step = getExactFrameStep();
-    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * step));
-  }
-
-  function estimateHandShakeShift(prevLuma, currLuma, w, h, maxShift) {
-    const marginX = Math.floor(w * 0.14), marginY = Math.floor(h * 0.16);
-    let bestDx = 0, bestDy = 0, minSad = Infinity;
-    for (let dy = -maxShift; dy <= maxShift; dy += 2) {
-      for (let dx = -maxShift; dx <= maxShift; dx += 2) {
-        let sad = 0, samples = 0;
-        for (let y = maxShift; y < h - maxShift; y += 4) {
-          for (let x = maxShift; x < w - maxShift; x += 4) {
-            if (!(x < marginX || x > w - marginX || y < marginY || y > h - marginY)) continue;
-            sad += Math.abs(currLuma[y * w + x] - prevLuma[(y + dy) * w + (x + dx)]);
-            samples++;
-          }
-        }
-        const avgSad = samples > 0 ? sad / samples : Infinity;
-        if (avgSad < minSad) { minSad = avgSad; bestDx = dx; bestDy = dy; }
-      }
-    }
-    return { dx: bestDx, dy: bestDy };
-  }
-
-  function extractWhiteBallCandidates3Frame(prevLuma, currLuma, nextLuma, dxPrev, dyPrev, dxNext, dyNext, w, h, fpsScale) {
-    const pad = Math.ceil(5 * fpsScale);
-    const mask = new Uint8Array(w * h);
-    const lumaThresh = fpsScale >= 1.8 ? 128 : 138;
-    const diffThresh = fpsScale >= 1.8 ? 16 : 20;
-
-    for (let y = pad; y < h - pad; y++) {
-      for (let x = pad; x < w - pad; x++) {
-        const idx = y * w + x;
-        const cVal = currLuma[idx];
-        if (cVal <= lumaThresh) continue;
-        const px1 = x + dxPrev, py1 = y + dyPrev, px2 = x - dxNext, py2 = y - dyNext;
-        if (px1 < 0 || px1 >= w || py1 < 0 || py1 >= h || px2 < 0 || px2 >= w || py2 < 0 || py2 >= h) continue;
-        if ((cVal - prevLuma[py1 * w + px1]) > diffThresh && (cVal - nextLuma[py2 * w + px2]) > diffThresh) mask[idx] = 1;
-      }
-    }
-
-    const visited = new Uint8Array(w * h), candidates = [], stack = new Int32Array(w * h);
-    const maxArea = Math.round(52 * fpsScale);
-    const minAspect = fpsScale >= 1.8 ? 0.22 : 0.32;
-    const maxAspect = fpsScale >= 1.8 ? 4.2 : 3.0;
-
-    for (let y = pad; y < h - pad; y++) {
-      for (let x = pad; x < w - pad; x++) {
-        const startIdx = y * w + x;
-        if (!mask[startIdx] || visited[startIdx]) continue;
-        let top = 0; stack[top++] = startIdx; visited[startIdx] = 1;
-        let area = 0, sumX = 0, sumY = 0, minX = x, maxX = x, minY = y, maxY = y;
-        while (top > 0) {
-          const cur = stack[--top], cx = cur % w, cy = (cur - cx) / w;
-          area++; sumX += cx; sumY += cy;
-          if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
-          if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
-          const neighbors = [cur - 1, cur + 1, cur - w, cur + w];
-          for (let n = 0; n < 4; n++) {
-            const nb = neighbors[n];
-            if (nb >= 0 && nb < w * h && mask[nb] && !visited[nb]) { visited[nb] = 1; stack[top++] = nb; }
-          }
-        }
-        const aspect = (maxX - minX + 1) / Math.max(1, maxY - minY + 1);
-        if (area >= 2 && area <= maxArea && aspect >= minAspect && aspect <= maxAspect) {
-          candidates.push({ x: sumX / area, y: sumY / area, area });
-        }
-      }
-    }
-    return candidates;
-  }
-
-  function computeMotionGrid(prevLuma, currLuma, dx, dy, w, h, gridCols, gridRows) {
-    const grid = new Float32Array(gridCols * gridRows);
-    const cellW = w / gridCols, cellH = h / gridRows;
-    for (let y = 2; y < h - 2; y += 2) {
-      const py = y + dy; if (py < 0 || py >= h) continue;
-      const r = Math.min(gridRows - 1, Math.floor(y / cellH));
-      for (let x = 2; x < w - 2; x += 2) {
-        const px = x + dx; if (px < 0 || px >= w) continue;
-        const diff = Math.abs(currLuma[y * w + x] - prevLuma[py * w + px]);
-        if (diff > 18) grid[r * gridCols + Math.min(gridCols - 1, Math.floor(x / cellW))] += diff;
-      }
-    }
-    return grid;
-  }
-
-  function analyzeSkeletonReleaseWindow(poseHistory, procW, procH) {
-    const validFrames = [];
-    for (let i = 0; i < poseHistory.length; i++) if (poseHistory[i]) validFrames.push({ idx: i, lm: poseHistory[i] });
-    if (validFrames.length < 8) return null;
-
-    let rightTravel = 0, leftTravel = 0;
-    for (let k = 1; k < validFrames.length; k++) {
-      const prev = validFrames[k - 1].lm, curr = validFrames[k].lm;
-      if (curr[16].visibility > 0.4 && prev[16].visibility > 0.4) rightTravel += Math.hypot(curr[16].x - prev[16].x, curr[16].y - prev[16].y);
-      if (curr[15].visibility > 0.4 && prev[15].visibility > 0.4) leftTravel += Math.hypot(curr[15].x - prev[15].x, curr[15].y - prev[15].y);
-    }
-
-    const isRightHanded = rightTravel >= leftTravel;
-    const wristIdx = isRightHanded ? 16 : 15, shoulderIdx = isRightHanded ? 12 : 11, indexIdx = isRightHanded ? 20 : 19;
-
-    let overallDirX = 1;
-    if (currentMode === 'net') {
-      const midFrame = validFrames[Math.floor(validFrames.length / 2)];
-      overallDirX = netLineRatio >= (midFrame.lm[shoulderIdx]?.x ?? 0.5) ? 1 : -1;
-    } else {
-      let maxRightReach = -Infinity, maxLeftReach = -Infinity;
-      for (const vf of validFrames) {
-        const w = vf.lm[wristIdx], s = vf.lm[shoulderIdx];
-        if (w.visibility > 0.4 && s.visibility > 0.4) {
-          if ((w.x - s.x) > maxRightReach) maxRightReach = w.x - s.x;
-          if ((s.x - w.x) > maxLeftReach) maxLeftReach = s.x - w.x;
-        }
-      }
-      overallDirX = maxRightReach >= maxLeftReach ? 1 : -1;
-    }
-
-    let peakIdx = null, maxRelScore = -Infinity, peakWristPx = null;
-    for (let k = 2; k < validFrames.length - 2; k++) {
-      const fPrev = validFrames[k - 1], fCurr = validFrames[k], fNext = validFrames[k + 1];
-      const wPrev = fPrev.lm[wristIdx], sPrev = fPrev.lm[shoulderIdx];
-      const wCurr = fCurr.lm[wristIdx], sCurr = fCurr.lm[shoulderIdx];
-      const wNext = fNext.lm[wristIdx], sNext = fNext.lm[shoulderIdx];
-      const tipCurr = fCurr.lm[indexIdx] || wCurr;
-      if (wCurr.visibility < 0.45 || sCurr.visibility < 0.45) continue;
-
-      const relReachPrev = (wPrev.x - sPrev.x) * overallDirX;
-      const relReachCurr = (wCurr.x - sCurr.x) * overallDirX;
-      const relReachNext = (wNext.x - sNext.x) * overallDirX;
-      const relForwardVel = (relReachNext - relReachPrev) / Math.max(1, fNext.idx - fPrev.idx);
-
-      if (relReachCurr > 0.04 && relForwardVel > 0) {
-        const score = relForwardVel * 3.0 + relReachCurr * 1.2;
-        if (score > maxRelScore) {
-          maxRelScore = score;
-          peakIdx = fCurr.idx;
-          peakWristPx = { x: ((wCurr.x + tipCurr.x) * 0.5) * procW, y: ((wCurr.y + tipCurr.y) * 0.5) * procH };
-        }
-      }
-    }
-
-    if (peakIdx === null) return null;
-    return { throwingSide: isRightHanded ? 'right' : 'left', releaseFrameIdx: Math.min(poseHistory.length - 1, peakIdx + 2), releaseWristPx: peakWristPx, throwDirX: overallDirX };
-  }
-
-  function detectMittPopFrame(motionGrids, timestamps, rawStartIdx, bestTrack, procW, procH, gridCols, gridRows) {
-    if (!motionGrids || motionGrids.length < 5 || timestamps.length < 10) return null;
-    const { fps, timelineMode } = getFpsConfig();
-    const slowMoFactor = timelineMode === 'stretched' ? (fps / 30) : 1;
-    const startSec = timestamps[rawStartIdx] ?? 0;
-    const minEndSec = startSec + 0.42 * slowMoFactor, maxEndSec = startSec + 0.78 * slowMoFactor;
-
-    let targetCol = Math.floor(gridCols / 2), targetRow = Math.floor(gridRows / 2), radiusCols = 2, radiusRows = 2;
-    if (bestTrack && bestTrack.length >= 2) {
-      const last = bestTrack[bestTrack.length - 1];
-      targetCol = Math.max(0, Math.min(gridCols - 1, Math.floor((last.x / procW) * gridCols)));
-      targetRow = Math.max(0, Math.min(gridRows - 1, Math.floor((last.y / procH) * gridRows)));
-      radiusCols = 1; radiusRows = 1;
-    }
-
-    let bestFrameIdx = null, maxEnergy = 0;
-    for (const mg of motionGrids) {
-      if (mg.frameIdx <= rawStartIdx || mg.time < minEndSec || mg.time > maxEndSec) continue;
-      let roiEnergy = 0;
-      for (let r = Math.max(0, targetRow - radiusRows); r <= Math.min(gridRows - 1, targetRow + radiusRows); r++) {
-        for (let c = Math.max(0, targetCol - radiusCols); c <= Math.min(gridCols - 1, targetCol + radiusCols); c++) roiEnergy += mg.grid[r * gridCols + c];
-      }
-      if (roiEnergy > maxEnergy) { maxEnergy = roiEnergy; bestFrameIdx = mg.frameIdx; }
-    }
-    return (bestFrameIdx !== null && maxEnergy > 1500) ? bestFrameIdx : null;
-  }
-
-  function computeLocalPitchFps(timestamps, releaseFrameIdx) {
-    if (timestamps.length < 5) return 30;
-    let startI = releaseFrameIdx !== null ? Math.max(1, releaseFrameIdx - 8) : 1;
-    let endI = releaseFrameIdx !== null ? Math.min(timestamps.length, releaseFrameIdx + 40) : timestamps.length;
-    const deltas = [];
-    for (let i = startI; i < endI; i++) { const dt = timestamps[i] - timestamps[i - 1]; if (dt > 0.001 && dt < 0.1) deltas.push(dt); }
-    if (deltas.length < 4) { for (let i = 1; i < timestamps.length; i++) { const dt = timestamps[i] - timestamps[i - 1]; if (dt > 0.001 && dt < 0.1) deltas.push(dt); } }
-    if (deltas.length === 0) return 30;
-    deltas.sort((a, b) => a - b);
-    return Math.round(1 / deltas[Math.floor(deltas.length / 2)]);
-  }
-
-  function computeNetLineCrossingFrame(track, netXProc, throwDirX, maxFrameIdx) {
-    if (!track || track.length < 2) return null;
-    for (let i = 1; i < track.length; i++) {
-      if (throwDirX > 0 && track[i - 1].x <= netXProc && track[i].x >= netXProc) return track[i].frameIdx;
-      if (throwDirX < 0 && track[i - 1].x >= netXProc && track[i].x <= netXProc) return track[i].frameIdx;
-    }
-    const first = track[0], last = track[track.length - 1], dtFrames = last.frameIdx - first.frameIdx;
-    if (dtFrames <= 0) return null;
-    const avgVx = (last.x - first.x) / dtFrames;
-    if (Math.abs(avgVx) < 0.8 || (avgVx * throwDirX) <= 0) return null;
-    const extraFrames = (netXProc - last.x) / avgVx;
-    return (extraFrames >= 0 && extraFrames < 180) ? Math.min(maxFrameIdx, Math.round(last.frameIdx + extraFrames)) : null;
-  }
-
-  function getMinReasonableFlightFrames(totalCapturedFrames) {
-    const dist = getEffectiveDistance();
-    const { fps, timelineMode } = getFpsConfig();
-    const minVideoSeconds = (dist / 46.0) * (timelineMode === 'stretched' ? (fps / 30) : 1);
-    const approxStep = totalCapturedFrames > 5 ? (capturedFrameTimestamps[capturedFrameTimestamps.length - 1] - capturedFrameTimestamps[0]) / (totalCapturedFrames - 1) : (1 / 30);
-    return Math.max(6, Math.round(minVideoSeconds / Math.max(0.002, approxStep)));
-  }
-
-  function applyAiOffsetsIfAvailable(previewTarget = null) {
-    if (lastAiRawStartIdx === null || lastAiRawEndIdx === null || capturedFrameTimestamps.length === 0) return;
-    const startOffset = parseInt(document.getElementById('aiStartOffset').value, 10) || 0;
-    const endOffset = parseInt(document.getElementById('aiEndOffset').value, 10) || 0;
-    const finalStartIdx = Math.max(0, Math.min(capturedFrameTimestamps.length - 1, lastAiRawStartIdx + startOffset));
-    const finalEndIdx = Math.max(finalStartIdx + 1, Math.min(capturedFrameTimestamps.length - 1, lastAiRawEndIdx + endOffset));
-    startTime = capturedFrameTimestamps[finalStartIdx];
-    endTime = capturedFrameTimestamps[finalEndIdx];
-    updateTimeDisplays();
-    const res = recalculate();
-    if (previewTarget === 'start') { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; video.currentTime = startTime; }
-    else if (previewTarget === 'end') { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; video.currentTime = endTime; }
-    redrawAllOverlays();
-    if (res) showToast(`🎯 放球第 ${finalStartIdx} 格 → ${getEndPointNoun()}第 ${finalEndIdx} 格（共 ${finalEndIdx - finalStartIdx} 格）｜初速 ${res.releaseKmh} km/h`);
-  }
-
-  async function runPlaybackAutoDetect(fromCurrentPos = false) {
-    if (!video.src || !video.duration) return alert('請先匯入或拍攝投球影片！');
-    if (isScanningAI) return;
-    isScanningAI = true; video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放';
-    lastBestTrack = null; capturedPoseHistory = []; redrawAllOverlays();
-
-    const btnFull = document.getElementById('btnAutoDetectFull'), btnFromHere = document.getElementById('btnAutoDetectFromHere');
-    const progWrap = document.getElementById('aiProgressWrap'), progLabel = document.getElementById('aiProgressLabel'), progPct = document.getElementById('aiProgressPct'), progFill = document.getElementById('aiProgressFill');
-    btnFull.disabled = true; btnFromHere.disabled = true; progWrap.classList.remove('hidden');
-
-    try {
-      const { fps, timelineMode } = getFpsConfig();
-      const fpsScale = Math.max(1, 240 / Math.max(60, fps));
-      const maxHandshakeShift = Math.min(6, Math.round(4 * Math.sqrt(fpsScale)));
-      const procW = 192, procH = Math.max(108, Math.round(procW * ((video.videoHeight || 9) / (video.videoWidth || 16))));
-      lastProcSize = { w: procW, h: procH };
-      const gridCols = 6, gridRows = 4;
-
-      const offCanvas = document.createElement('canvas'); offCanvas.width = procW; offCanvas.height = procH;
-      const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
-      const scanStartSec = (fromCurrentPos && video.currentTime < video.duration - 0.5) ? video.currentTime : 0;
-      if (Math.abs(video.currentTime - scanStartSec) > 0.01) {
-        video.currentTime = scanStartSec;
-        await new Promise((r) => { const fn = () => { video.removeEventListener('seeked', fn); r(); }; video.addEventListener('seeked', fn); });
-      }
-
-      let prev2Luma = null, prev1Luma = null, prev1Idx = -1, prev1Time = 0, lastKnownPose = null;
-      const frameDetections = [], motionGrids = [], timestamps = [], poseHistory = [];
-      const totalScanSpan = Math.max(0.1, video.duration - scanStartSec);
-
-      await new Promise((resolve) => {
-        let finished = false;
-        const finishScan = () => { if (finished) return; finished = true; video.pause(); resolve(); };
-        const processFrame = async (now, metadata) => {
-          if (finished) return;
-          const mediaTime = metadata && typeof metadata.mediaTime === 'number' ? metadata.mediaTime : video.currentTime;
-          if (timestamps.length === 0 || mediaTime > timestamps[timestamps.length - 1] + 0.0005) {
-            const currentIdx = timestamps.length; timestamps.push(mediaTime);
-            offCtx.drawImage(video, 0, 0, procW, procH);
-            const imgData = offCtx.getImageData(0, 0, procW, procH).data;
-            const currLuma = new Uint8Array(procW * procH);
-            for (let p = 0, q = 0; p < imgData.length; p += 4, q++) currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
-
-            if (prev2Luma && prev1Luma) {
-              const shiftPrev = estimateHandShakeShift(prev2Luma, prev1Luma, procW, procH, maxHandshakeShift);
-              const shiftNext = estimateHandShakeShift(prev1Luma, currLuma, procW, procH, maxHandshakeShift);
-              frameDetections.push({ frameIdx: prev1Idx, time: prev1Time, cands: extractWhiteBallCandidates3Frame(prev2Luma, prev1Luma, currLuma, shiftPrev.dx, shiftPrev.dy, shiftNext.dx, shiftNext.dy, procW, procH, fpsScale) });
-              if (currentMode === 'bullpen') motionGrids.push({ frameIdx: currentIdx, time: mediaTime, grid: computeMotionGrid(prev1Luma, currLuma, shiftNext.dx, shiftNext.dy, procW, procH, gridCols, gridRows) });
-            }
-            if (poseReady && currentIdx % 2 === 0) { const lm = await detectPoseOnCanvas(offCanvas); if (lm) lastKnownPose = lm; }
-            poseHistory.push(lastKnownPose);
-            prev2Luma = prev1Luma; prev1Luma = currLuma; prev1Idx = currentIdx; prev1Time = mediaTime;
-            if (timestamps.length % 6 === 0) {
-              const pct = Math.min(99, Math.round((Math.max(0, mediaTime - scanStartSec) / totalScanSpan) * 100));
-              progPct.textContent = `${pct}%`; progFill.style.width = `${pct}%`;
-              progLabel.textContent = `${poseReady ? '🦴 3幀差分＋相對甩臂分析中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
-            }
-          }
-          if (video.ended || mediaTime >= video.duration - 0.015) finishScan();
-          else if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(processFrame);
-          else requestAnimationFrame(() => processFrame(performance.now(), null));
-        };
-        video.addEventListener('ended', finishScan, { once: true });
-        video.playbackRate = poseReady ? 1.0 : 1.25;
-        video.play().then(() => {
-          if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(processFrame);
-          else requestAnimationFrame(() => processFrame(performance.now(), null));
-        }).catch(() => finishScan());
-      });
-
-      capturedPoseHistory = poseHistory; capturedFrameTimestamps = timestamps;
-      const skeletonInfo = analyzeSkeletonReleaseWindow(poseHistory, procW, procH);
-      detectedThrowingSide = skeletonInfo ? skeletonInfo.throwingSide : null;
-      detectedVideoFps = computeLocalPitchFps(timestamps, skeletonInfo ? skeletonInfo.releaseFrameIdx : null);
-
-      if (detectedVideoFps >= 200 && timelineMode === 'stretched') { fpsSelect.value = '240|real'; syncPresetPills(); }
-      else if (detectedVideoFps >= 100 && detectedVideoFps < 200 && timelineMode === 'stretched') { fpsSelect.value = '120|real'; syncPresetPills(); }
-
-      const earliestAllowedFrame = skeletonInfo ? Math.max(0, skeletonInfo.releaseFrameIdx - 2) : 0;
-      const latestAllowedStartFrame = skeletonInfo ? Math.min(timestamps.length - 1, skeletonInfo.releaseFrameIdx + 12) : timestamps.length - 1;
-      const strictLateral = (currentMode === 'net');
-      const minStepX = (strictLateral ? 1.8 : 1.15) * Math.sqrt(fpsScale), maxSpeedPx = 40 * fpsScale, maxPredErr = 8.0 * Math.sqrt(fpsScale), minTrackPoints = 3;
-      let bestTrack = [];
-
-      for (let s = 0; s < frameDetections.length - (minTrackPoints - 1); s++) {
-        const startDet = frameDetections[s];
-        if (startDet.frameIdx < earliestAllowedFrame || startDet.frameIdx > latestAllowedStartFrame) continue;
-        for (const seed of startDet.cands) {
-          if (skeletonInfo && skeletonInfo.releaseWristPx && Math.hypot(seed.x - skeletonInfo.releaseWristPx.x, seed.y - skeletonInfo.releaseWristPx.y) > 48) continue;
-          const track = [{ frameIdx: startDet.frameIdx, time: startDet.time, x: seed.x, y: seed.y }];
-          let vx = null, vy = null, missed = 0;
-          for (let k = s + 1; k < frameDetections.length; k++) {
-            const det = frameDetections[k], dtFrames = det.frameIdx - track[track.length - 1].frameIdx;
-            if (dtFrames > 4) break;
-            const lastPt = track[track.length - 1]; let bestMatch = null, bestScore = Infinity;
-            for (const c of det.cands) {
-              const stepX = (c.x - lastPt.x) / dtFrames, stepY = (c.y - lastPt.y) / dtFrames, speedPx = Math.hypot(stepX, stepY);
-              if (skeletonInfo && (stepX * skeletonInfo.throwDirX) <= 0) continue;
-              if (Math.abs(stepX) < minStepX || speedPx > maxSpeedPx) continue;
-              if (strictLateral && Math.abs(stepX) < Math.abs(stepY) * 1.45) continue;
-              if (vx === null) { if (speedPx < bestScore) { bestScore = speedPx; bestMatch = { pt: c, vx: stepX, vy: stepY }; } }
-              else {
-                const err = Math.hypot(c.x - (lastPt.x + vx * dtFrames), c.y - (lastPt.y + vy * dtFrames));
-                if ((stepX * vx) > 0 && err < maxPredErr && err < bestScore) { bestScore = err; bestMatch = { pt: c, vx: vx * 0.6 + stepX * 0.4, vy: vy * 0.6 + stepY * 0.4 }; }
-              }
-            }
-            if (bestMatch) { track.push({ frameIdx: det.frameIdx, time: det.time, x: bestMatch.pt.x, y: bestMatch.pt.y }); vx = bestMatch.vx; vy = bestMatch.vy; missed = 0; }
-            else { missed++; if (missed >= 4) break; }
-          }
-          if (track.length >= minTrackPoints) {
-            const score = track.length * 12 + Math.abs(track[track.length - 1].x - track[0].x) * 1.5;
-            const bestTotalScore = bestTrack.length * 12 + (bestTrack.length >= 2 ? Math.abs(bestTrack[bestTrack.length - 1].x - bestTrack[0].x) : 0) * 1.5;
-            if (score > bestTotalScore) bestTrack = track;
-          }
-        }
-      }
-
-      const minReasonableFrames = getMinReasonableFlightFrames(timestamps.length);
-      if (skeletonInfo || bestTrack.length >= minTrackPoints) {
-        lastBestTrack = bestTrack.length >= 2 ? bestTrack : null;
-        const rawStart = skeletonInfo ? skeletonInfo.releaseFrameIdx : bestTrack[0].frameIdx;
-        let rawEnd = null, usedMittPop = false;
-        if (currentMode === 'net' && bestTrack.length >= 2) {
-          rawEnd = computeNetLineCrossingFrame(bestTrack, netLineRatio * procW, skeletonInfo ? skeletonInfo.throwDirX : (bestTrack[bestTrack.length - 1].x >= bestTrack[0].x ? 1 : -1), timestamps.length - 1);
-        } else if (currentMode === 'bullpen') {
-          const mittPopIdx = detectMittPopFrame(motionGrids, timestamps, rawStart, bestTrack, procW, procH, gridCols, gridRows);
-          if (mittPopIdx !== null) { rawEnd = mittPopIdx; usedMittPop = true; }
-        }
-        if (rawEnd === null) rawEnd = bestTrack.length >= minTrackPoints ? bestTrack[bestTrack.length - 1].frameIdx : (rawStart + minReasonableFrames);
-        if (rawEnd < rawStart + minReasonableFrames) rawEnd = Math.min(timestamps.length - 1, rawStart + minReasonableFrames);
-
-        lastAiRawStartIdx = rawStart; lastAiRawEndIdx = Math.max(rawStart + 1, rawEnd);
-        const startIdx = Math.max(0, Math.min(timestamps.length - 1, lastAiRawStartIdx + (parseInt(document.getElementById('aiStartOffset').value, 10) || 0)));
-        const endIdx = Math.max(startIdx + 1, Math.min(timestamps.length - 1, lastAiRawEndIdx + (parseInt(document.getElementById('aiEndOffset').value, 10) || 0)));
-        startTime = timestamps[startIdx]; endTime = timestamps[endIdx];
-        updateTimeDisplays(); const res = recalculate();
-        video.currentTime = endTime; redrawAllOverlays();
-        showToast(`✅ [局部 ${detectedVideoFps}fps${usedMittPop ? '｜🧤已偵測手套接球' : ''}] 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格` + (res ? `｜${res.releaseKmh} km/h` : ''));
-      } else {
-        alert(`已完成 3 幀差分掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或完整球軌。建議拉到準備投球前再按「⏩ 從目前位置掃描」。`);
-      }
-    } catch (err) {
-      alert(`分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
-    } finally {
-      isScanningAI = false; btnFull.disabled = false; btnFromHere.disabled = false;
-      video.playbackRate = playbackRate; progWrap.classList.add('hidden'); progFill.style.width = '0%'; scheduleScrubberUI();
-    }
-  }
-
-  function redrawAllOverlays() {
-    const w = trackOverlayCanvas.width, h = trackOverlayCanvas.height; if (!w || !h) return;
-    const ctx = trackOverlayCanvas.getContext('2d'); ctx.clearRect(0, 0, w, h);
-    if (currentMode === 'net') {
-      const netX = netLineRatio * w;
-      ctx.save(); ctx.strokeStyle = 'rgba(16, 185, 129, 0.92)'; ctx.lineWidth = Math.max(3, w * 0.004); ctx.setLineDash([12, 8]);
-      ctx.beginPath(); ctx.moveTo(netX, 0); ctx.lineTo(netX, h); ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = 'rgba(16, 185, 129, 0.95)'; ctx.font = `bold ${Math.max(14, Math.round(h * 0.036))}px sans-serif`;
-      ctx.fillText('球網線', netLineRatio > 0.8 ? netX - Math.max(54, w * 0.08) : netX + 8, Math.max(28, h * 0.08)); ctx.restore();
-    }
-    if (showSkeletonOverlay && capturedPoseHistory.length > 0 && capturedFrameTimestamps.length > 0) {
-      const lm = capturedPoseHistory[findClosestCapturedIdx(video.currentTime)];
-      if (lm) drawPoseSkeleton(ctx, lm, w, h);
-    }
-    if (lastBestTrack && lastBestTrack.length >= 2) {
-      const scaleX = w / lastProcSize.w, scaleY = h / lastProcSize.h;
-      ctx.save(); ctx.strokeStyle = 'rgba(167, 139, 250, 0.92)'; ctx.lineWidth = Math.max(3, w * 0.004); ctx.setLineDash([8, 6]);
-      ctx.beginPath(); lastBestTrack.forEach((pt, idx) => { idx === 0 ? ctx.moveTo(pt.x * scaleX, pt.y * scaleY) : ctx.lineTo(pt.x * scaleX, pt.y * scaleY); }); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(lastBestTrack[0].x * scaleX, lastBestTrack[0].y * scaleY, Math.max(6, w * 0.008), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(lastBestTrack[lastBestTrack.length - 1].x * scaleX, lastBestTrack[lastBestTrack.length - 1].y * scaleY, Math.max(6, w * 0.008), 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  function drawPoseSkeleton(ctx, lm, w, h) {
-    const connections = [[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[23,25],[25,27],[24,26],[26,28]];
-    ctx.save(); ctx.lineCap = 'round'; const baseLineW = Math.max(2.5, w * 0.0035);
-    for (const [i, j] of connections) {
-      const p1 = lm[i], p2 = lm[j]; if (!p1 || !p2 || p1.visibility < 0.35 || p2.visibility < 0.35) continue;
-      const isThrow = (detectedThrowingSide === 'right' && (i === 12 || i === 14 || i === 16)) || (detectedThrowingSide === 'left' && (i === 11 || i === 13 || i === 15));
-      ctx.strokeStyle = isThrow ? '#38bdf8' : 'rgba(16, 185, 129, 0.72)'; ctx.lineWidth = isThrow ? baseLineW * 1.45 : baseLineW;
-      ctx.beginPath(); ctx.moveTo(p1.x * w, p1.y * h); ctx.lineTo(p2.x * w, p2.y * h); ctx.stroke();
-    }
-    [11,12,13,14,15,16,23,24,25,26].forEach(idx => {
-      const pt = lm[idx]; if (!pt || pt.visibility < 0.35) return;
-      const isWrist = (detectedThrowingSide === 'right' && idx === 16) || (detectedThrowingSide === 'left' && idx === 15);
-      ctx.fillStyle = isWrist ? '#f59e0b' : '#ffffff'; ctx.beginPath(); ctx.arc(pt.x * w, pt.y * h, isWrist ? baseLineW * 1.8 : baseLineW * 1.1, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.restore();
-  }
-
-  function markStart() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    startTime = video.currentTime; updateTimeDisplays(); const res = recalculate();
-    showToast(res ? `🔥 已更新放球幀 (${startTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h` : `🔒 已鎖定放球幀 (${startTime.toFixed(3)}s)，接著找${getEndPointNoun()}`);
-  }
-  function markEnd() {
-    if (!video.src) return alert('請先拍攝或匯入投球影片！');
-    endTime = video.currentTime; if (!video.paused) { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-    updateTimeDisplays(); const res = recalculate();
-    showToast(res ? `⚡ 已鎖定${getEndPointNoun()} (${endTime.toFixed(3)}s)｜估算初速 ${res.releaseKmh} km/h` : `⚡ 已鎖定${getEndPointNoun()} (${endTime.toFixed(3)}s)，請設定「1️⃣ 放球幀」`);
-  }
-  function nudgeMark(which, direction) {
-    if (!video.src || isScanningAI) return;
-    if (!video.paused) { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-    if (which === 'start' && startTime !== null) {
-      video.currentTime = startTime; stepVideoExact(direction);
-      requestAnimationFrame(() => { startTime = video.currentTime; updateTimeDisplays(); const res = recalculate(); showToast(`🎯 已微調放球幀至 ${startTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : '')); });
-    } else if (which === 'end' && endTime !== null) {
-      video.currentTime = endTime; stepVideoExact(direction);
-      requestAnimationFrame(() => { endTime = video.currentTime; updateTimeDisplays(); const res = recalculate(); showToast(`🎯 已微調${getEndPointNoun()}至 ${endTime.toFixed(3)}s` + (res ? `｜初速 ${res.releaseKmh} km/h` : '')); });
-    }
-  }
-  function jumpToMark(which) {
-    if (!video.src || isScanningAI) return;
-    if (!video.paused) { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-    if (which === 'start' && startTime !== null) { video.currentTime = startTime; showToast(`👁 正在檢視放球幀 (${startTime.toFixed(3)}s)`); }
-    else if (which === 'end' && endTime !== null) { video.currentTime = endTime; showToast(`👁 正在檢視${getEndPointNoun()} (${endTime.toFixed(3)}s)`); }
-  }
-
-  function updateTimeDisplays() {
-    const noun = getEndPointNoun();
-    document.getElementById('startBtnTitle').textContent = startTime !== null ? '1️⃣ 更新放球幀' : '1️⃣ 設為放球幀';
-    document.getElementById('startTimeDisplay').textContent = startTime !== null ? `🔒 ${startTime.toFixed(3)} s` : '--.--- s (未設定)';
-    ['btnNudgeStartPrev','btnJumpStart','btnNudgeStartNext'].forEach(id => document.getElementById(id).disabled = startTime === null);
-    document.getElementById('endPointLabel').textContent = endTime !== null ? `2️⃣ 更新${noun}` : `2️⃣ 設為${noun}`;
-    document.getElementById('endTimeDisplay').textContent = endTime !== null ? `🔒 ${endTime.toFixed(3)} s` : '--.--- s (未設定)';
-    ['btnNudgeEndPrev','btnJumpEnd','btnNudgeEndNext'].forEach(id => document.getElementById(id).disabled = endTime === null);
-  }
-
-  function setMode(mode) {
-    currentMode = mode;
-    document.getElementById('btnModeBullpen').classList.toggle('active', mode === 'bullpen');
-    document.getElementById('btnModeNet').classList.toggle('active', mode === 'net');
-    const isBullpen = mode === 'bullpen';
-    document.getElementById('heightField').classList.remove('hidden');
-    document.getElementById('netDistField').classList.toggle('hidden', isBullpen);
-    document.getElementById('netLineControlBox').classList.toggle('hidden', isBullpen);
-    document.getElementById('avgSpeedSubGrid').classList.toggle('hidden', !isBullpen);
-    document.getElementById('heroSpeedLabel').textContent = isBullpen ? '估算出手初速（對齊測速槍標準）' : '短距出手初速（依側面水平距離計算）';
-    document.getElementById('chartCardTitle').textContent = isBullpen ? '📊 牛棚測速統計' : '📊 短距對網測速統計';
-    updateTimeDisplays(); recalculate(); updateStats(); redrawAllOverlays();
-  }
-
-  function getEffectiveDistance() {
-    const heightCm = parseFloat(document.getElementById('pitcherHeight').value) || 178;
-    const extensionM = (heightCm / 100) * 0.95;
-    if (currentMode === 'net') {
-      const backFootDist = parseFloat(document.getElementById('netBackFootDist').value) || 5.0;
-      const actualDist = Math.max(1.2, backFootDist - extensionM);
-      document.getElementById('distanceSummary').innerHTML = `後腳距網 <b>${backFootDist.toFixed(2)}m</b> − 放球延伸 <b>${extensionM.toFixed(2)}m</b> = 實際飛行 <b>${actualDist.toFixed(2)}m</b>`;
-      return actualDist;
-    }
-    const actualDist = Math.max(10, 18.44 - extensionM);
-    document.getElementById('distanceSummary').innerHTML = `成棒標準 <b>18.44m</b> − 放球延伸 <b>${extensionM.toFixed(2)}m</b> = 實際飛行 <b>${actualDist.toFixed(2)}m</b>`;
-    return actualDist;
-  }
-
-  function recalculate() {
-    const dist = getEffectiveDistance();
-    const { fps, timelineMode } = getFpsConfig();
-    const alertBox = document.getElementById('speedGuardAlert'), heroBox = document.getElementById('speedHeroBox');
-    if (startTime === null || endTime === null || endTime <= startTime) {
-      document.getElementById('releaseSpeedDisplay').innerHTML = `--.- <span>km/h</span>`;
-      document.getElementById('releaseMphDisplay').textContent = `--.- mph`;
-      document.getElementById('avgSpeedDisplay').textContent = `--.- km/h`;
-      alertBox.classList.add('hidden'); heroBox.classList.remove('warn-state'); hasAbnormalSpeed = false; return null;
-    }
-    const avgKmh = (dist / ((endTime - startTime) / (timelineMode === 'stretched' ? (fps / 30) : 1))) * 3.6;
-    const releaseKmh = avgKmh * (currentMode === 'bullpen' ? 1.055 : 1.01);
-    document.getElementById('releaseSpeedDisplay').innerHTML = `${releaseKmh.toFixed(1)} <span>km/h</span>`;
-    document.getElementById('releaseMphDisplay').textContent = `${(releaseKmh * 0.621371).toFixed(1)} mph`;
-    document.getElementById('avgSpeedDisplay').textContent = `${avgKmh.toFixed(1)} km/h`;
-
-    if (releaseKmh > 175) {
-      hasAbnormalSpeed = true; heroBox.classList.add('warn-state'); alertBox.classList.remove('hidden');
-      recommendedFpsTarget = (timelineMode === 'stretched' && fps === 240) ? '120|stretched' : '30|real';
-      document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏高），請檢查幀率模式！`;
-      document.getElementById('guardFixBtn').textContent = recommendedFpsTarget === '120|stretched' ? '🔄 一鍵切換為 120fps 慢動作(4x)' : '🔄 一鍵切換為 30fps 一般錄影(1x)';
-    } else if (releaseKmh < 40) {
-      hasAbnormalSpeed = true; heroBox.classList.add('warn-state'); alertBox.classList.remove('hidden');
-      recommendedFpsTarget = '240|stretched';
-      document.getElementById('guardTitle').textContent = `⚠️ 算出 ${releaseKmh.toFixed(0)} km/h（偏低），請檢查幀率模式！`;
-      document.getElementById('guardFixBtn').textContent = '🔄 一鍵切換為 240fps 慢動作(8x)';
-    } else {
-      hasAbnormalSpeed = false; heroBox.classList.remove('warn-state'); alertBox.classList.add('hidden');
-    }
-    return { releaseKmh: Number(releaseKmh.toFixed(1)), avgKmh: Number(avgKmh.toFixed(1)) };
-  }
-
-  function applyRecommendedFps() { fpsSelect.value = recommendedFpsTarget; onFpsSelectChange(); }
-  function togglePlay() {
-    if (!video.src || isScanningAI) return;
-    if (video.paused) { video.playbackRate = playbackRate; video.play(); document.getElementById('playPauseBtn').textContent = '⏸ 暫停'; }
-    else { video.pause(); document.getElementById('playPauseBtn').textContent = '▶ 播放'; }
-  }
-  video.addEventListener('ended', () => { document.getElementById('playPauseBtn').textContent = '▶ 播放'; });
-  function toggleSlowRate() {
-    const rates = [0.25, 0.5, 1.0]; playbackRate = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
-    video.playbackRate = playbackRate; document.getElementById('slowMoBtn').textContent = `預覽速度: ${playbackRate}x`;
-  }
-  function getFpsConfig() { const [fpsStr, timelineMode] = fpsSelect.value.split('|'); return { fps: parseFloat(fpsStr) || 240, timelineMode }; }
-
-  document.querySelectorAll('.pitch-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      document.querySelectorAll('.pitch-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active'); selectedPitchType = chip.dataset.type; selectedPitchColor = chip.dataset.color;
-    });
-  });
-
-  // 儲存紀錄（若有登入 Firebase 會自動寫入 Firestore ＋ 可選上傳 Storage 影片）
-  async function savePitchRecord() {
-    const calc = recalculate();
-    if (!calc) return alert(`請先使用「🦴 AI 相對甩臂＋手套接球」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
-    if (hasAbnormalSpeed && !confirm(`目前計算球速為 ${calc.releaseKmh} km/h（數值可能異常）。確定仍要儲存這筆數據嗎？`)) return;
-
-    const btnSave = document.getElementById('btnSaveRecord');
-    const backFootDist = parseFloat(document.getElementById('netBackFootDist').value) || 5.0;
-    const record = {
-      id: Date.now(),
-      mode: currentMode === 'bullpen' ? '牛棚 18.44m' : `側面網距 ${backFootDist}m`,
-      modeKey: currentMode,
-      pitchType: selectedPitchType,
-      color: selectedPitchColor,
-      releaseKmh: calc.releaseKmh,
-      avgKmh: calc.avgKmh,
-      videoUrl: null,
-      createdAt: Date.now()
+  <!-- 登入 / 註冊彈窗 -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>帳號登入 / 註冊</h3>
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" placeholder="example@gmail.com" />
+      </div>
+      <div class="field">
+        <label for="authPassword">密碼（至少 6 碼）</label>
+        <input id="authPassword" type="password" placeholder="請輸入密碼" />
+      </div>
+      <div id="authMsg" class="msg error"></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="loginEmail()">登入</button>
+        <button class="btn btn-secondary" onclick="signupEmail()">註冊新帳號</button>
+      </div>
+      <button class="btn btn-secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">取消</button>
+    </div>
+  </div>
+
+  <script>
+    // ✅ 已填入你的 Firebase Console firebaseConfig 金鑰
+    const firebaseConfig = {
+      apiKey: "AIzaSyC3ypvoFarZf5iv7SDBSXK2OhN-ogNky0c",
+      authDomain: "pitching-lab.firebaseapp.com",
+      projectId: "pitching-lab",
+      storageBucket: "pitching-lab.firebasestorage.app",
+      messagingSenderId: "339695999688",
+      appId: "1:339695999688:web:07958ff06e759773e323fd",
+      measurementId: "G-8LFHP8R769"
     };
 
-    const wantUploadVideo = document.getElementById('chkUploadVideo').checked;
+    // 初始化 Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
 
-    if (window.firebaseBridge && window.firebaseBridge.isLoggedIn()) {
-      btnSave.disabled = true;
-      btnSave.textContent = wantUploadVideo && currentVideoFile ? '☁️ 上傳影片與數據中...' : '☁️ 同步至雲端中...';
-      try {
-        if (wantUploadVideo && currentVideoFile) {
-          record.videoUrl = await window.firebaseBridge.uploadVideo(currentVideoFile, record.id);
-        }
-        await window.firebaseBridge.saveRecord(record);
-        showToast(`✅ 已同步至雲端帳號！${record.pitchType} ${record.releaseKmh} km/h`);
-      } catch (err) {
-        alert(`雲端儲存失敗：${err.message}`);
-      } finally {
-        btnSave.disabled = false;
-        btnSave.textContent = '➕ 儲存本球球速至紀錄表';
-      }
-      return;
-    }
+    // UI 元件
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const openAuthBtn = document.getElementById('openAuthBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const historySection = document.getElementById('historySection');
+    const loginHintCard = document.getElementById('loginHintCard');
+    const historyStatus = document.getElementById('historyStatus');
+    const historyList = document.getElementById('historyList');
+    const authModal = document.getElementById('authModal');
+    const authMsg = document.getElementById('authMsg');
+    const saveMsg = document.getElementById('saveMsg');
 
-    // 單機模式備援
-    records.unshift(record);
-    localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
-    renderRecords();
-    showToast(`✅ 已儲存至本機第 ${records.length} 球（${record.pitchType} ${record.releaseKmh} km/h）！`);
-  }
-
-  async function deleteRecord(id, docId) {
-    if (window.firebaseBridge && window.firebaseBridge.isLoggedIn() && docId) {
-      try { await window.firebaseBridge.deleteRecord(docId); }
-      catch (err) { alert('雲端刪除失敗：' + err.message); }
-      return;
-    }
-    records = records.filter(r => r.id !== id);
-    localStorage.setItem('pitching_lab_records_v1', JSON.stringify(records));
-    renderRecords();
-  }
-
-  async function clearRecords() {
-    if (!confirm('確定要清空所有投球紀錄嗎？')) return;
-    if (window.firebaseBridge && window.firebaseBridge.isLoggedIn()) {
-      try { await window.firebaseBridge.clearAllRecords(); }
-      catch (err) { alert('雲端清空失敗：' + err.message); }
-      return;
-    }
-    records = [];
-    localStorage.removeItem('pitching_lab_records_v1');
-    renderRecords();
-  }
-
-  function renderRecords() {
-    const tbody = document.getElementById('recordTableBody');
-    tbody.innerHTML = records.map((r, idx) => {
-      const num = records.length - idx;
-      const vidCell = r.videoUrl
-        ? `<a class="video-link" href="${r.videoUrl}" target="_blank" rel="noopener">▶ 看影片</a>`
-        : `<span style="color:#475569;">-</span>`;
-      const docArg = r.docId ? `'${r.docId}'` : `null`;
-      return `
-        <tr>
-          <td>${num}</td>
-          <td style="color:var(--muted);">${r.mode}</td>
-          <td><span style="color:${r.color};">●</span> ${r.pitchType}</td>
-          <td><b>${r.releaseKmh}</b></td>
-          <td>${r.avgKmh}</td>
-          <td>${vidCell}</td>
-          <td><button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id}, ${docArg})">刪</button></td>
-        </tr>
-      `;
-    }).join('');
-    updateStats();
-  }
-
-  function updateStats() {
-    const filtered = records.filter(r => r.modeKey === currentMode);
-    document.getElementById('statTotal').textContent = `${filtered.length} 球`;
-    if (filtered.length === 0) {
-      document.getElementById('statMaxSpeed').textContent = '-- km/h';
-      document.getElementById('statAvgSpeed').textContent = '-- km/h';
-      document.getElementById('statMinSpeed').textContent = '-- km/h';
-      return;
-    }
-    document.getElementById('statMaxSpeed').textContent = `${Math.max(...filtered.map(r => r.releaseKmh)).toFixed(1)} km/h`;
-    document.getElementById('statAvgSpeed').textContent = `${(filtered.reduce((acc, r) => acc + r.releaseKmh, 0) / filtered.length).toFixed(1)} km/h`;
-    document.getElementById('statMinSpeed').textContent = `${Math.min(...filtered.map(r => r.releaseKmh)).toFixed(1)} km/h`;
-  }
-
-  function exportCSV() {
-    if (records.length === 0) return alert('目前沒有可匯出的投球紀錄！');
-    const headers = ['球數編號', '測量模式', '球種', '估算初速(km/h)', '整段均速(km/h)', '雲端影片連結'];
-    const rows = records.slice().reverse().map((r, i) => [i + 1, r.mode, r.pitchType, r.releaseKmh, r.avgKmh, r.videoUrl || '']);
-    const blob = new Blob(['\uFEFF' + [headers, ...rows].map(e => e.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Pitching_Lab_Speed_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  }
-
-  // Modal 控制
-  function openAuthModal() {
-    if (window.firebaseBridge && window.firebaseBridge.isLoggedIn()) {
-      if (confirm('確定要登出目前的雲端帳號嗎？')) window.firebaseBridge.signOut();
-      return;
-    }
-    document.getElementById('authModal').classList.remove('hidden');
-  }
-  function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); }
-  async function handleAuthSignIn() {
-    if (!window.firebaseBridge) return;
-    await window.firebaseBridge.signIn(document.getElementById('authEmail').value.trim(), document.getElementById('authPassword').value);
-  }
-  async function handleAuthSignUp() {
-    if (!window.firebaseBridge) return;
-    await window.firebaseBridge.signUp(document.getElementById('authEmail').value.trim(), document.getElementById('authPassword').value);
-  }
-</script>
-
-<!-- Firebase 雲端模組 (Auth + Cloud Firestore + Storage) -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import {
-    getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import {
-    getFirestore, collection, addDoc, deleteDoc, doc, query, orderBy, onSnapshot, getDocs
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-  import {
-    getStorage, ref, uploadBytes, getDownloadURL
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-
-  // ⬇️ 請把這裡換成你在 Firebase Console 取得的 firebaseConfig ⬇️
- const firebaseConfig = {
-  apiKey: "AIzaSyC3ypvoFarZf5iv7SDBSXK2OhN-ogNky0c",
-  authDomain: "pitching-lab.firebaseapp.com",
-  projectId: "pitching-lab",
-  storageBucket: "pitching-lab.firebasestorage.app",
-  messagingSenderId: "339695999688",
-  appId: "1:339695999688:web:07958ff06e759773e323fd",
-  measurementId: "G-8LFHP8R769"
-};
-
-  const isConfigured = firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
-  const dot = document.getElementById('cloudDot');
-  const statusText = document.getElementById('cloudStatusText');
-  const btnAuth = document.getElementById('btnAuthAction');
-  const tableTitle = document.getElementById('tableCardTitle');
-
-  if (!isConfigured) {
-    statusText.textContent = '單機模式（填入 firebaseConfig 即啟用雲端）';
-  } else {
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const storage = getStorage(app);
-
-    let currentUser = null;
-    let unsubscribeSnapshot = null;
-
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
-
+    // 監聽登入狀態：一登入就自動顯示並調閱雲端歷史紀錄
+    auth.onAuthStateChanged((user) => {
       if (user) {
-        dot.className = 'dot online';
-        statusText.textContent = `雲端同步中：${user.email}`;
-        btnAuth.textContent = '登出';
-        btnAuth.className = 'btn btn-sm btn-danger';
-        tableTitle.textContent = `☁️ ${user.email.split('@')[0]} 的雲端牛棚紀錄`;
-        closeAuthModal();
-
-        // 即時監聽 Firestore：任何裝置新增或刪除都會瞬間同步到所有平板/手機
-        const colRef = collection(db, 'users', user.uid, 'pitches');
-        const q = query(colRef, orderBy('createdAt', 'desc'));
-        unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-          records = snapshot.docs.map(d => ({ docId: d.id, ...d.data() }));
-          renderRecords();
-        });
+        statusDot.classList.add('online');
+        statusText.textContent = `已同步雲端（${user.email}）`;
+        openAuthBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        historySection.classList.remove('hidden');
+        loginHintCard.classList.add('hidden');
+        loadCloudHistory();
       } else {
-        dot.className = 'dot local';
+        statusDot.classList.remove('online');
         statusText.textContent = '單機模式（登入以同步雲端紀錄）';
-        btnAuth.textContent = '登入 / 註冊';
-        btnAuth.className = 'btn btn-sm btn-blue';
-        tableTitle.textContent = '📋 本次訓練逐球明細';
-        records = JSON.parse(localStorage.getItem('pitching_lab_records_v1') || '[]');
-        renderRecords();
+        openAuthBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        historySection.classList.add('hidden');
+        loginHintCard.classList.remove('hidden');
+        historyList.innerHTML = '';
       }
     });
 
-    window.firebaseBridge = {
-      isLoggedIn: () => !!currentUser,
-      signIn: async (email, password) => {
-        try { await signInWithEmailAndPassword(auth, email, password); }
-        catch (err) { alert('登入失敗：' + err.message); }
-      },
-      signUp: async (email, password) => {
-        try { await createUserWithEmailAndPassword(auth, email, password); }
-        catch (err) { alert('註冊失敗：' + err.message); }
-      },
-      signOut: async () => { await signOut(auth); },
-      uploadVideo: async (file, recordId) => {
-        const ext = (file.name.split('.').pop() || 'mp4').toLowerCase();
-        const storageRef = ref(storage, `users/${currentUser.uid}/videos/${recordId}.${ext}`);
-        await uploadBytes(storageRef, file);
-        return await getDownloadURL(storageRef);
-      },
-      saveRecord: async (record) => {
-        const colRef = collection(db, 'users', currentUser.uid, 'pitches');
-        await addDoc(colRef, record);
-      },
-      deleteRecord: async (docId) => {
-        await deleteDoc(doc(db, 'users', currentUser.uid, 'pitches', docId));
-      },
-      clearAllRecords: async () => {
-        const colRef = collection(db, 'users', currentUser.uid, 'pitches');
-        const snap = await getDocs(colRef);
-        await Promise.all(snap.docs.map(d => deleteDoc(doc(db, 'users', currentUser.uid, 'pitches', d.id))));
+    // 彈窗開關
+    function openAuthModal() {
+      authMsg.textContent = '';
+      authModal.style.display = 'flex';
+    }
+    function closeAuthModal() {
+      authModal.style.display = 'none';
+    }
+
+    // 登入
+    async function loginEmail() {
+      const email = document.getElementById('authEmail').value.trim();
+      const pw = document.getElementById('authPassword').value;
+      authMsg.textContent = '';
+      try {
+        await auth.signInWithEmailAndPassword(email, pw);
+        closeAuthModal();
+      } catch (err) {
+        authMsg.textContent = '登入失敗：' + err.message;
       }
-    };
-  }
-</script>
+    }
+
+    // 註冊
+    async function signupEmail() {
+      const email = document.getElementById('authEmail').value.trim();
+      const pw = document.getElementById('authPassword').value;
+      authMsg.textContent = '';
+      try {
+        await auth.createUserWithEmailAndPassword(email, pw);
+        closeAuthModal();
+      } catch (err) {
+        authMsg.textContent = '註冊失敗：' + err.message;
+      }
+    }
+
+    // 登出
+    async function logout() {
+      await auth.signOut();
+    }
+
+    // 儲存投球紀錄到 Firestore
+    async function savePitchRecord() {
+      const user = auth.currentUser;
+      const speed = parseFloat(document.getElementById('speedInput').value);
+      const pitchType = document.getElementById('pitchTypeInput').value;
+      const note = document.getElementById('noteInput').value.trim();
+
+      if (!speed || isNaN(speed)) {
+        saveMsg.className = 'msg error';
+        saveMsg.textContent = '請先輸入有效的球速數值。';
+        return;
+      }
+
+      if (!user) {
+        saveMsg.className = 'msg error';
+        saveMsg.textContent = '請先點擊右上角「登入 / 註冊」，才能儲存到雲端。';
+        return;
+      }
+
+      try {
+        await db.collection('users').doc(user.uid).collection('records').add({
+          speed,
+          pitchType,
+          note,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.getElementById('speedInput').value = '';
+        document.getElementById('noteInput').value = '';
+        saveMsg.className = 'msg';
+        saveMsg.textContent = '已成功儲存到雲端！';
+        loadCloudHistory();
+      } catch (err) {
+        saveMsg.className = 'msg error';
+        saveMsg.textContent = '儲存失敗：' + err.message;
+      }
+    }
+
+    // 從 Firestore 調閱歷史紀錄
+    async function loadCloudHistory() {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      historyStatus.textContent = '正在讀取雲端紀錄...';
+      historyList.innerHTML = '';
+
+      try {
+        const snapshot = await db
+          .collection('users')
+          .doc(user.uid)
+          .collection('records')
+          .orderBy('createdAt', 'desc')
+          .limit(50)
+          .get();
+
+        if (snapshot.empty) {
+          historyStatus.textContent = '目前雲端還沒有任何紀錄喔！';
+          return;
+        }
+
+        historyStatus.textContent = `共載入 ${snapshot.size} 筆紀錄`;
+
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          let timeText = '無日期';
+          if (data.createdAt && data.createdAt.toDate) {
+            timeText = data.createdAt.toDate().toLocaleString('zh-TW');
+          } else if (data.date) {
+            timeText = data.date;
+          }
+
+          const li = document.createElement('li');
+          li.className = 'history-item';
+          li.innerHTML = `
+            <div>
+              <div>
+                <span class="speed-val">${data.speed ?? data.velocity ?? '--'} km/h</span>
+                <span class="pitch-tag">${data.pitchType ?? '未分類'}</span>
+              </div>
+              <div class="meta">${timeText}${data.note ? ' ｜ ' + data.note : ''}</div>
+            </div>
+            <button class="btn btn-danger" onclick="deleteCloudRecord('${doc.id}')">刪除</button>
+          `;
+          historyList.appendChild(li);
+        });
+      } catch (err) {
+        console.error(err);
+        historyStatus.textContent = '讀取失敗：' + err.message;
+      }
+    }
+
+    // 刪除單筆雲端紀錄
+    async function deleteCloudRecord(docId) {
+      const user = auth.currentUser;
+      if (!user || !confirm('確定要刪除這筆紀錄嗎？')) return;
+
+      try {
+        await db.collection('users').doc(user.uid).collection('records').doc(docId).delete();
+        loadCloudHistory();
+      } catch (err) {
+        alert('刪除失敗：' + err.message);
+      }
+    }
+  </script>
 </body>
 </html>
