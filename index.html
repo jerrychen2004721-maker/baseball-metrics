@@ -453,7 +453,7 @@
   </div>
 
   <div class="mode-tabs">
-    <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚 (18.44m)</button>
+    <button class="mode-btn active" id="btnModeBullpen" onclick="setMode('bullpen')">標準牛棚</button>
     <button class="mode-btn" id="btnModeNet" onclick="setMode('net')">側面短距對網 (5.0m)</button>
   </div>
 </header>
@@ -1587,7 +1587,7 @@
     const record = {
       id: Date.now(),
       playerName,
-      mode: currentMode === 'bullpen' ? '牛棚 18.44m' : `側面網距 ${backFootDist}m`,
+      mode: currentMode === 'bullpen' ? '標準牛棚' : `側面網距 ${backFootDist}m`,
       modeKey: currentMode,
       pitchType: selectedPitchType,
       color: selectedPitchColor,
