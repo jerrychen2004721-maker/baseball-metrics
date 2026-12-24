@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Pitching Lab | 雲端投球測速與骨架分析</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <!-- 新增：ONNX Runtime Web 推論引擎 -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #0b0f17;
@@ -440,7 +442,7 @@
 <header>
   <div class="header-top">
     <h1>⚾ Pitching Lab</h1>
-    <span class="badge">雲端同步版</span>
+    <span class="badge">YOLOv8 AI 雲端版</span>
   </div>
 
   <!-- Firebase 雲端與帳號狀態列 -->
@@ -485,11 +487,11 @@
     <video id="videoPlayer" playsinline webkit-playsinline muted preload="metadata"></video>
     <canvas id="trackingOverlayCanvas"></canvas>
     <div class="frame-hud" id="frameHud">等待載入影片</div>
-    <div class="pose-status-pill" id="poseEngineBadge">🦴 骨架引擎準備中...</div>
+    <div class="pose-status-pill" id="poseEngineBadge">🤖 AI 模型準備中...</div>
 
     <div class="upload-placeholder" id="placeholderText">
       點擊上方 <b>「📂 匯入慢動作影片」</b><br />
-      <small>已啟用 <b>相對甩臂速度</b>、<b>3 幀差分</b> 與 <b>手套接球峰值偵測</b></small>
+      <small>已啟用 <b>YOLOv8 ONNX 棒球偵測</b>、<b>相對甩臂速度</b> 與 <b>手套接球峰值</b></small>
     </div>
   </div>
 
@@ -504,7 +506,7 @@
   <div class="ai-detect-box">
     <div class="ai-btn-grid">
       <button type="button" class="btn-ai" id="btnAutoDetectFull" onclick="runPlaybackAutoDetect(false)">
-        <span>🦴 AI 相對甩臂＋手套接球</span>
+        <span>⚾ YOLOv8 AI 追蹤＋手套接球</span>
         <small>從 0.00s 掃到影片結尾</small>
       </button>
       <button type="button" class="btn-ai btn-ai-sub" id="btnAutoDetectFromHere" onclick="runPlaybackAutoDetect(true)">
@@ -515,7 +517,7 @@
 
     <div class="ai-progress-wrap hidden" id="aiProgressWrap">
       <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#c4b5fd;">
-        <span id="aiProgressLabel">正在逐幀分析骨架與 3 幀差分...</span>
+        <span id="aiProgressLabel">正在逐幀分析骨架與 YOLOv8 球體...</span>
         <span id="aiProgressPct">0%</span>
       </div>
       <div class="ai-progress-bar-bg">
@@ -785,6 +787,15 @@
   let poseReady = false;
   let latestPoseResolver = null;
 
+  // 新增：YOLOv8 ONNX 模型狀態
+  let yoloSession = null;
+  let yoloReady = false;
+  const YOLO_INPUT_SIZE = 640;
+  const yoloOffCanvas = document.createElement('canvas');
+  yoloOffCanvas.width = YOLO_INPUT_SIZE;
+  yoloOffCanvas.height = YOLO_INPUT_SIZE;
+  const yoloOffCtx = yoloOffCanvas.getContext('2d', { willReadFrequently: true });
+
   // 選手資料夾狀態
   let customFolders = JSON.parse(localStorage.getItem('pitching_lab_folders_v1') || '["未分類"]');
   let activeFilterFolder = 'ALL'; // 'ALL' 或特定選手名稱
@@ -808,7 +819,108 @@
     renderRecords();
     updateTimeDisplays();
     initMediaPipePose();
+    initYoloOnnx();
   });
+
+  function updateEngineBadge() {
+    if (yoloReady && poseReady) {
+      poseEngineBadge.textContent = '🦴 骨架 + ⚾ YOLOv8 就緒';
+      poseEngineBadge.style.background = 'rgba(16, 185, 129, 0.88)';
+      poseEngineBadge.style.borderColor = 'rgba(110, 231, 183, 0.7)';
+      poseEngineBadge.style.color = '#052e16';
+    } else if (yoloReady) {
+      poseEngineBadge.textContent = '⚾ YOLOv8 已就緒';
+      poseEngineBadge.style.background = 'rgba(16, 185, 129, 0.88)';
+      poseEngineBadge.style.borderColor = 'rgba(110, 231, 183, 0.7)';
+      poseEngineBadge.style.color = '#052e16';
+    } else if (poseReady) {
+      poseEngineBadge.textContent = '🦴 骨架就緒 (3幀差分備援)';
+      poseEngineBadge.style.background = 'rgba(139, 92, 246, 0.88)';
+      poseEngineBadge.style.borderColor = 'rgba(167, 139, 250, 0.55)';
+      poseEngineBadge.style.color = '#ede9fe';
+    } else {
+      poseEngineBadge.textContent = '👁 純視覺模式 (離線)';
+      poseEngineBadge.style.background = 'rgba(51, 65, 85, 0.88)';
+      poseEngineBadge.style.borderColor = 'rgba(148, 163, 184, 0.4)';
+      poseEngineBadge.style.color = '#cbd5e1';
+    }
+  }
+
+  // 初始化 YOLOv8 ONNX 模型 (讀取同層目錄 ./best.onnx)
+  async function initYoloOnnx() {
+    try {
+      if (typeof window.ort === 'undefined') throw new Error('ONNX Runtime script not loaded');
+      ort.env.wasm.numThreads = 1;
+      yoloSession = await ort.InferenceSession.create('./best.onnx', {
+        executionProviders: ['wasm']
+      });
+      yoloReady = true;
+      updateEngineBadge();
+      console.log('✅ YOLOv8 ONNX 模型載入成功！', yoloSession.inputNames, yoloSession.outputNames);
+    } catch (err) {
+      yoloReady = false;
+      updateEngineBadge();
+      console.warn('⚠️ YOLOv8 ONNX 載入失敗，自動退回 3 幀差分法：', err);
+    }
+  }
+
+  // 執行單幀 YOLOv8 推論並回傳符合規格的候選球體座標
+  async function detectBallYoloOnVideo(videoEl, procW, procH, confThresh = 0.25) {
+    if (!yoloReady || !yoloSession) return [];
+    yoloOffCtx.drawImage(videoEl, 0, 0, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE);
+    const imgData = yoloOffCtx.getImageData(0, 0, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE).data;
+
+    // 轉換為 NCHW Float32 Tensor [1, 3, 640, 640]
+    const size = YOLO_INPUT_SIZE * YOLO_INPUT_SIZE;
+    const floatArr = new Float32Array(3 * size);
+    for (let i = 0; i < size; i++) {
+      const p = i * 4;
+      floatArr[i] = imgData[p] / 255.0;             // R
+      floatArr[size + i] = imgData[p + 1] / 255.0;  // G
+      floatArr[2 * size + i] = imgData[p + 2] / 255.0; // B
+    }
+
+    const inputName = yoloSession.inputNames[0];
+    const tensor = new ort.Tensor('float32', floatArr, [1, 3, YOLO_INPUT_SIZE, YOLO_INPUT_SIZE]);
+    const results = await yoloSession.run({ [inputName]: tensor });
+    const output = results[yoloSession.outputNames[0]];
+    const data = output.data;
+    const dims = output.dims; // 通常為 [1, 5, 8400] 或 [1, 4+numClasses, 8400]
+
+    const numAttrs = dims[1];
+    const numAnchors = dims[2];
+    const scaleX = procW / YOLO_INPUT_SIZE;
+    const scaleY = procH / YOLO_INPUT_SIZE;
+    const candidates = [];
+
+    for (let i = 0; i < numAnchors; i++) {
+      let maxConf = 0;
+      for (let c = 4; c < numAttrs; c++) {
+        const conf = data[c * numAnchors + i];
+        if (conf > maxConf) maxConf = conf;
+      }
+      if (maxConf >= confThresh) {
+        const cx = data[0 * numAnchors + i] * scaleX;
+        const cy = data[1 * numAnchors + i] * scaleY;
+        const w = data[2 * numAnchors + i] * scaleX;
+        const h = data[3 * numAnchors + i] * scaleY;
+        candidates.push({ x: cx, y: cy, area: Math.max(4, w * h), conf: maxConf });
+      }
+    }
+
+    // 簡易非極大值抑制 (NMS) 去除重複框
+    candidates.sort((a, b) => b.conf - a.conf);
+    const finalCands = [];
+    for (const c of candidates) {
+      let keep = true;
+      for (const f of finalCands) {
+        if (Math.hypot(c.x - f.x, c.y - f.y) < 12) { keep = false; break; }
+      }
+      if (keep) finalCands.push(c);
+      if (finalCands.length >= 6) break;
+    }
+    return finalCands;
+  }
 
   // 取得所有選手資料夾（合併自訂資料夾 + 雲端紀錄已存在的選手名稱）
   function getAllFolderNames() {
@@ -896,16 +1008,10 @@
         }
       });
       poseReady = true;
-      poseEngineBadge.textContent = '🦴 骨架模型已就緒';
-      poseEngineBadge.style.background = 'rgba(16, 185, 129, 0.85)';
-      poseEngineBadge.style.borderColor = 'rgba(110, 231, 183, 0.7)';
-      poseEngineBadge.style.color = '#052e16';
+      updateEngineBadge();
     } catch (err) {
       poseReady = false;
-      poseEngineBadge.textContent = '👁 純視覺模式 (離線)';
-      poseEngineBadge.style.background = 'rgba(51, 65, 85, 0.88)';
-      poseEngineBadge.style.borderColor = 'rgba(148, 163, 184, 0.4)';
-      poseEngineBadge.style.color = '#cbd5e1';
+      updateEngineBadge();
     }
   }
 
@@ -1307,19 +1413,32 @@
             const currLuma = new Uint8Array(procW * procH);
             for (let p = 0, q = 0; p < imgData.length; p += 4, q++) currLuma[q] = (imgData[p] * 77 + imgData[p + 1] * 150 + imgData[p + 2] * 29) >> 8;
 
+            // 優先使用 YOLOv8 ONNX 模型偵測球體
+            if (yoloReady) {
+              try {
+                const yoloCands = await detectBallYoloOnVideo(video, procW, procH, 0.25);
+                if (yoloCands.length > 0) {
+                  frameDetections.push({ frameIdx: currentIdx, time: mediaTime, cands: yoloCands });
+                }
+              } catch (e) { /* 單幀錯誤靜默略過 */ }
+            }
+
             if (prev2Luma && prev1Luma) {
               const shiftPrev = estimateHandShakeShift(prev2Luma, prev1Luma, procW, procH, maxHandshakeShift);
               const shiftNext = estimateHandShakeShift(prev1Luma, currLuma, procW, procH, maxHandshakeShift);
-              frameDetections.push({ frameIdx: prev1Idx, time: prev1Time, cands: extractWhiteBallCandidates3Frame(prev2Luma, prev1Luma, currLuma, shiftPrev.dx, shiftPrev.dy, shiftNext.dx, shiftNext.dy, procW, procH, fpsScale) });
+              // 若未載入 YOLOv8 ONNX，則退回使用 3 幀差分法
+              if (!yoloReady) {
+                frameDetections.push({ frameIdx: prev1Idx, time: prev1Time, cands: extractWhiteBallCandidates3Frame(prev2Luma, prev1Luma, currLuma, shiftPrev.dx, shiftPrev.dy, shiftNext.dx, shiftNext.dy, procW, procH, fpsScale) });
+              }
               if (currentMode === 'bullpen') motionGrids.push({ frameIdx: currentIdx, time: mediaTime, grid: computeMotionGrid(prev1Luma, currLuma, shiftNext.dx, shiftNext.dy, procW, procH, gridCols, gridRows) });
             }
             if (poseReady && currentIdx % 2 === 0) { const lm = await detectPoseOnCanvas(offCanvas); if (lm) lastKnownPose = lm; }
             poseHistory.push(lastKnownPose);
             prev2Luma = prev1Luma; prev1Luma = currLuma; prev1Idx = currentIdx; prev1Time = mediaTime;
-            if (timestamps.length % 6 === 0) {
+            if (timestamps.length % 4 === 0) {
               const pct = Math.min(99, Math.round((Math.max(0, mediaTime - scanStartSec) / totalScanSpan) * 100));
               progPct.textContent = `${pct}%`; progFill.style.width = `${pct}%`;
-              progLabel.textContent = `${poseReady ? '🦴 3幀差分＋相對甩臂分析中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
+              progLabel.textContent = `${yoloReady ? '⚾ YOLOv8 AI 偵測中' : '👁 3幀差分分析中'}：${mediaTime.toFixed(1)}s`;
             }
           }
           if (video.ended || mediaTime >= video.duration - 0.015) finishScan();
@@ -1327,7 +1446,7 @@
           else requestAnimationFrame(() => processFrame(performance.now(), null));
         };
         video.addEventListener('ended', finishScan, { once: true });
-        video.playbackRate = poseReady ? 1.0 : 1.25;
+        video.playbackRate = yoloReady ? 0.75 : (poseReady ? 1.0 : 1.25);
         video.play().then(() => {
           if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(processFrame);
           else requestAnimationFrame(() => processFrame(performance.now(), null));
@@ -1401,9 +1520,10 @@
         startTime = timestamps[startIdx]; endTime = timestamps[endIdx];
         updateTimeDisplays(); const res = recalculate();
         video.currentTime = endTime; redrawAllOverlays();
-        showToast(`✅ [局部 ${detectedVideoFps}fps${usedMittPop ? '｜🧤已偵測手套接球' : ''}] 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格` + (res ? `｜${res.releaseKmh} km/h` : ''));
+        const engineTag = yoloReady ? '⚾YOLOv8' : '3幀差分';
+        showToast(`✅ [${engineTag}｜${detectedVideoFps}fps${usedMittPop ? '｜🧤已偵測手套接球' : ''}] 放球第 ${startIdx} 格 → ${getEndPointNoun()}第 ${endIdx} 格` + (res ? `｜${res.releaseKmh} km/h` : ''));
       } else {
-        alert(`已完成 3 幀差分掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或完整球軌。建議拉到準備投球前再按「⏩ 從目前位置掃描」。`);
+        alert(`已完成 AI 掃描（共 ${timestamps.length} 格），但未能辨識出投手骨架或完整球軌。建議拉到準備投球前再按「⏩ 從目前位置掃描」。`);
       }
     } catch (err) {
       alert(`分析中斷：${err.message || '請改用底部手動鎖定功能'}`);
@@ -1577,7 +1697,7 @@
   // 儲存紀錄（包含 playerName 選手資料夾欄位）
   async function savePitchRecord() {
     const calc = recalculate();
-    if (!calc) return alert(`請先使用「🦴 AI 相對甩臂＋手套接球」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
+    if (!calc) return alert(`請先使用「⚾ YOLOv8 AI 追蹤」或手動設定「1️⃣ 放球幀」與「2️⃣ ${getEndPointNoun()}」！`);
     if (hasAbnormalSpeed && !confirm(`目前計算球速為 ${calc.releaseKmh} km/h（數值可能異常）。確定仍要儲存這筆數據嗎？`)) return;
 
     const btnSave = document.getElementById('btnSaveRecord');
